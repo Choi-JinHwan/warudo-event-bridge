@@ -1,0 +1,16 @@
+{
+  "request": {
+    "type": "dance",
+    "id": "a7",
+    "action": "play"
+  },
+  "responses": [
+    {
+      "type": "result",
+      "command": "dance",
+      "id": "a7",
+      "ok": false,
+      "error": "MMDPlayerAsset '' 을(를) 찾을 수 없음"
+    }
+  ]
+}

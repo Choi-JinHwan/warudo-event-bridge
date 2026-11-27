@@ -1,0 +1,37 @@
+{
+  "request": {
+    "type": "list_animations",
+    "id": "a1"
+  },
+  "responses": [
+    {
+      "type": "result",
+      "command": "list_animations",
+      "id": "a1",
+      "data": [
+        {
+          "label": "Angry, Hands On Waist",
+          "category": "AGIA_IDLE",
+          "name": "AGIA_Idle_angry_01_hands_on_waist",
+          "uri": "character-animation://resources/Animations/AGIA/01_Idles/AGIA_Idle_angry_01_hands_on_waist",
+          "provider": "BUILT_IN"
+        },
+        {
+          "label": "Angry, Fists Front",
+          "category": "AGIA_IDLE",
+          "name": "AGIA_Idle_angry_02_fists_front",
+          "uri": "character-animation://resources/Animations/AGIA/01_Idles/AGIA_Idle_angry_02_fists_front",
+          "provider": "BUILT_IN"
+        },
+        {
+          "label": "Boyish, Right Hand On Neck",
+          "category": "AGIA_IDLE",
+          "name": "AGIA_Idle_boyish_01_right_hand_on_neck",
+          "uri": "character-animation://resources/Animations/AGIA/01_Idles/AGIA_Idle_boyish_01_right_hand_on_neck",
+          "provider": "BUILT_IN"
+        }
+      ],
+      "ok": true
+    }
+  ]
+}

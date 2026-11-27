@@ -82,6 +82,11 @@ public class WarudoEventBridgeAsset : Asset
     public bool IncludeTransformChanges = false;
 
     [DataInput]
+    [Label("외부 명령 허용")]
+    [Description("클라이언트가 블루프린트 트리거·애니메이션 재생·춤 제어·속성 변경 명령을 보낼 수 있게 함")]
+    public bool AllowCommands = true;
+
+    [DataInput]
     [Label("속성 변경 확인 간격(초)")]
     public float PropertyPollInterval = 0.25f;
 
@@ -102,6 +107,8 @@ public class WarudoEventBridgeAsset : Asset
     private WebSocketServer server;
     private static volatile string lastStateJson;
     private static volatile bool stateRequested;
+    private static readonly System.Collections.Concurrent.ConcurrentQueue<KeyValuePair<EventBridgeSocketBehavior, JObject>> commandQueue
+        = new System.Collections.Concurrent.ConcurrentQueue<KeyValuePair<EventBridgeSocketBehavior, JObject>>();
     private static WarudoEventBridgeAsset current;
 
     private long seq;
@@ -238,6 +245,7 @@ public class WarudoEventBridgeAsset : Asset
         catch (Exception e) { Debug.LogError("[WarudoEventBridge] scene watch: " + e); }
         DetectEvents(state);
         lastStateJson = state.ToString(Formatting.None);
+        ProcessCommands(state);
 
         if (stateRequested)
         {
@@ -565,6 +573,10 @@ public class WarudoEventBridgeAsset : Asset
                 else if (dt > 2f)
                     Emit("dance_seeked", pj);
             }
+            else if (prev.Time > 0.05f && now.Time <= 0.05f && prev.Motion == now.Motion)
+            {
+                Emit("dance_stopped", pj); // 일시정지 상태에서 정지
+            }
             else if (Math.Abs(now.Time - prev.Time) > 0.5f)
             {
                 Emit("dance_seeked", pj);
@@ -653,7 +665,7 @@ public class WarudoEventBridgeAsset : Asset
             // 씬이 바뀌면 기존 기록을 버리고 새로 시작 (추가/삭제 이벤트 폭주 방지)
             var hadScene = prevScene != null;
             prevScene = scene;
-            prevAssets.Clear(); prevProps.Clear(); prevGraphs.Clear(); prevFlowTimes.Clear(); prevFlowChains.Clear();
+            prevAssets.Clear(); prevProps.Clear(); prevGraphs.Clear(); prevFlowTimes.Clear(); prevFlowChains.Clear(); lastChainByStart.Clear();
             prevPlayers.Clear(); prevCharacterAnims.Clear();
             sceneSeeded = false;
             if (hadScene || scene != null)
@@ -813,6 +825,7 @@ public class WarudoEventBridgeAsset : Asset
     private static readonly string[] FlowFieldNames = { "invokedFlow", "eventHandlerFlow" };
     private static readonly Dictionary<string, FieldInfo> flowFields = new Dictionary<string, FieldInfo>();
     private readonly Dictionary<string, string> prevFlowChains = new Dictionary<string, string>();
+    private readonly Dictionary<string, List<FlowStep>> lastChainByStart = new Dictionary<string, List<FlowStep>>();
 
     private class FlowStep
     {
@@ -878,7 +891,9 @@ public class WarudoEventBridgeAsset : Asset
         var covered = new HashSet<string>();
         foreach (var steps in chains)
         {
-            covered.Add(steps[0].FromId + "|" + steps[0].FromPort);
+            var start = steps[0].FromId + "|" + steps[0].FromPort;
+            covered.Add(start);
+            lastChainByStart[g.Id + "|" + start] = steps;
             EmitFlow(g, steps[0].FromId, steps[0].FromPort, steps);
         }
         fired.Sort((a, b) => a.Value.CompareTo(b.Value));
@@ -886,7 +901,10 @@ public class WarudoEventBridgeAsset : Asset
         {
             if (covered.Contains(f.Key)) continue;
             var sep = f.Key.IndexOf('|');
-            EmitFlow(g, f.Key.Substring(0, sep), f.Key.Substring(sep + 1), null);
+            // 같은 실행이 반복되면 Warudo의 체인 기록이 바뀌지 않으므로, 이 트리거의 마지막 체인을 재사용한다
+            List<FlowStep> known;
+            lastChainByStart.TryGetValue(g.Id + "|" + f.Key, out known);
+            EmitFlow(g, f.Key.Substring(0, sep), f.Key.Substring(sep + 1), known);
         }
     }
 
@@ -1162,6 +1180,384 @@ public class WarudoEventBridgeAsset : Asset
         return SafeString(() => GetMember(TypeAttribute(entity), "Category"));
     }
 
+    // ---------------- 외부 명령 (클라이언트 -> Warudo) ----------------
+    // 모든 명령은 {"type": "...", "id": (선택, 응답에 그대로 돌려줌), ...} 형식.
+    // 응답: {"type":"result","id":...,"command":"...","ok":true,"data":...} 또는 {"ok":false,"error":"..."}
+    // get_state 는 예외로 {"type":"state", "id":..., "data": 현재 상태} 로 응답.
+    private readonly Warudo.Plugins.Core.Nodes.AnimationClipCache clipCache = new Warudo.Plugins.Core.Nodes.AnimationClipCache();
+
+    // 다음 프레임 이후에 끝나는 명령(예: 모션 로딩 후 춤 재생). true 를 돌려주면 완료되어 목록에서 빠진다.
+    private readonly List<Func<bool>> pendingTasks = new List<Func<bool>>();
+    private EventBridgeSocketBehavior currentSession;
+    private JObject currentResult;
+    private bool currentDeferred;
+
+    private void RunPendingTasks()
+    {
+        for (int i = pendingTasks.Count - 1; i >= 0; i--)
+        {
+            bool done;
+            try { done = pendingTasks[i](); }
+            catch (Exception e) { Debug.LogWarning("[WarudoEventBridge] pending task: " + e.Message); done = true; }
+            if (done) pendingTasks.RemoveAt(i);
+        }
+    }
+
+    // 명령 처리 중에 호출하면, 이 명령의 응답을 나중에 직접 보낸다는 뜻 (reply 콜백으로 응답)
+    private Action<JToken, string> Defer()
+    {
+        currentDeferred = true;
+        var session = currentSession;
+        var result = currentResult;
+        return (data, error) =>
+        {
+            if (error == null) { result["ok"] = true; result["data"] = data; }
+            else { result["ok"] = false; result["error"] = error; }
+            session.Reply(result.ToString(Formatting.None));
+        };
+    }
+
+    private void ProcessCommands(JObject state)
+    {
+        RunPendingTasks();
+        int budget = 32; // 한 프레임에 처리할 최대 명령 수
+        KeyValuePair<EventBridgeSocketBehavior, JObject> item;
+        while (budget-- > 0 && commandQueue.TryDequeue(out item))
+        {
+            var session = item.Key;
+            var cmd = item.Value;
+            var type = cmd.Value<string>("type") ?? "";
+
+            if (type == "get_state" || type == "state")
+            {
+                var st = new JObject
+                {
+                    ["type"] = "state",
+                    ["timestamp"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                    ["data"] = state.DeepClone(),
+                };
+                st["data"]["clients"] = ClientCount();
+                if (cmd["id"] != null) st["id"] = cmd["id"];
+                session.Reply(st.ToString(Formatting.None));
+                continue;
+            }
+
+            var result = new JObject { ["type"] = "result", ["command"] = type };
+            if (cmd["id"] != null) result["id"] = cmd["id"];
+            currentSession = session; currentResult = result; currentDeferred = false;
+            try
+            {
+                if (!AllowCommands && type != "list_resources" && type != "list_animations")
+                    throw new InvalidOperationException("외부 명령이 꺼져 있음 (에셋 설정 '외부 명령 허용')");
+                var data = ExecuteCommand(type, cmd);
+                if (currentDeferred) continue; // 응답은 나중에
+                result["data"] = data;
+                result["ok"] = true;
+            }
+            catch (Exception e)
+            {
+                var inner = e is TargetInvocationException && e.InnerException != null ? e.InnerException : e;
+                result["ok"] = false;
+                result["error"] = inner.Message;
+            }
+            session.Reply(result.ToString(Formatting.None));
+        }
+    }
+
+    private JToken ExecuteCommand(string type, JObject cmd)
+    {
+        switch (type)
+        {
+            case "trigger": return CmdTrigger(cmd);
+            case "invoke_flow": return CmdInvokeFlow(cmd);
+            case "play_animation": return CmdPlayAnimation(cmd);
+            case "expression": return CmdExpression(cmd);
+            case "dance": return CmdDance(cmd);
+            case "set": return CmdSet(cmd);
+            case "invoke_trigger": return CmdInvokeTrigger(cmd);
+            case "list_animations": return ListResources("CharacterAnimation");
+            case "list_resources": return ListResources(Required(cmd, "query"));
+            default: throw new ArgumentException("unknown command: " + type);
+        }
+    }
+
+    // {"type":"trigger","name":"my_trigger","data":...}
+    // -> 블루프린트의 "On Event Bridge Message" 노드 중 메시지 이름이 같은 것(비어 있으면 전부)을 실행
+    private JToken CmdTrigger(JObject cmd)
+    {
+        var name = cmd.Value<string>("name") ?? "";
+        var data = cmd["data"];
+        var dataStr = data == null ? "" : data.Type == JTokenType.String ? (string)data : data.ToString(Formatting.None);
+        var fired = new JArray();
+        foreach (var g in Context.OpenedScene.GetGraphList())
+        {
+            if (!g.Enabled) continue;
+            foreach (var n in g.GetNodes().Values)
+            {
+                var node = n as OnEventBridgeMessageNode;
+                if (node == null) continue;
+                if (!string.IsNullOrEmpty(node.MessageName) && node.MessageName != name) continue;
+                node.Fire(name, dataStr);
+                fired.Add(new JObject { ["blueprint"] = g.Name, ["nodeId"] = node.Id.ToString() });
+            }
+        }
+        return new JObject { ["name"] = name, ["fired"] = fired.Count, ["nodes"] = fired };
+    }
+
+    // {"type":"invoke_flow","blueprint":"이름 또는 id","node":"노드 id 또는 타입/이름","port":"Exit"}
+    // -> 기존 블루프린트의 아무 노드 출력 포트를 직접 실행 (그 뒤에 연결된 노드들이 실행됨)
+    private JToken CmdInvokeFlow(JObject cmd)
+    {
+        var bp = Required(cmd, "blueprint");
+        var nodeKey = Required(cmd, "node");
+        var port = cmd.Value<string>("port") ?? "Exit";
+        Warudo.Core.Graphs.Graph graph = null;
+        foreach (var g in Context.OpenedScene.GetGraphList())
+            if (g.Id.ToString() == bp || string.Equals(g.Name, bp, StringComparison.OrdinalIgnoreCase)) { graph = g; break; }
+        if (graph == null) throw new ArgumentException("블루프린트를 찾을 수 없음: " + bp);
+
+        Warudo.Core.Graphs.Node target = null;
+        foreach (var n in graph.GetNodes().Values)
+        {
+            if (n.Id.ToString() == nodeKey || string.Equals(n.GetType().Name, nodeKey, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(Safe(() => n.Name, null), nodeKey, StringComparison.OrdinalIgnoreCase))
+            { target = n; break; }
+        }
+        if (target == null) throw new ArgumentException("노드를 찾을 수 없음: " + nodeKey);
+        graph.InvokeFlow(target, port, false);
+        return new JObject { ["blueprint"] = graph.Name, ["node"] = NodeJson(graph, target.Id.ToString()), ["port"] = port };
+    }
+
+    // {"type":"play_animation","character":"Character 1","animation":"AGIA_Idle_cat_01","mode":"idle"|"oneshot","weight":1,"speed":1}
+    private JToken CmdPlayAnimation(JObject cmd)
+    {
+        var character = FindAsset<CharacterAsset>(cmd.Value<string>("character"));
+        var uri = ResolveResourceUri("CharacterAnimation", Required(cmd, "animation"));
+        var mode = (cmd.Value<string>("mode") ?? "oneshot").ToLowerInvariant();
+        var info = new JObject { ["character"] = character.Name, ["animation"] = FileStem(uri), ["uri"] = uri, ["mode"] = mode };
+
+        if (mode == "idle")
+        {
+            // 편집기에서 캐릭터의 기본 대기 애니메이션을 바꾸는 것과 같다 (씬에 저장됨).
+            // 블루프린트 등으로 다른 대기 애니메이션이 재생 중이면 설정값이 같아도 다시 적용되도록 한 번 비웠다가 설정한다.
+            if (character.DefaultIdleAnimation == uri)
+                character.SetDataInput("DefaultIdleAnimation", "", false);
+            character.SetDataInput("DefaultIdleAnimation", uri, true);
+            return info;
+        }
+        if (mode != "oneshot") throw new ArgumentException("mode 는 idle 또는 oneshot");
+
+        var clip = clipCache.Get(uri);
+        if (clip == null) throw new ArgumentException("애니메이션을 불러올 수 없음: " + uri);
+        var weight = cmd["weight"] != null ? cmd.Value<float>("weight") : 1f;
+        var speed = cmd["speed"] != null ? cmd.Value<float>("speed") : 1f;
+        var charName = character.Name;
+        var animName = FileStem(uri);
+        character.PlayOneShotAnimation(clip, null, weight, speed, false, () =>
+            Emit("animation_ended", new JObject { ["character"] = charName, ["animation"] = animName, ["uri"] = uri }));
+        info["length"] = Round(clip.length);
+        return info;
+    }
+
+    // {"type":"expression","character":"Character 1","name":"Joy","action":"enter"|"exit"|"exit_all"}
+    private JToken CmdExpression(JObject cmd)
+    {
+        var character = FindAsset<CharacterAsset>(cmd.Value<string>("character"));
+        var action = (cmd.Value<string>("action") ?? "enter").ToLowerInvariant();
+        if (action == "exit_all") { character.ExitAllExpressions(true); return new JObject { ["character"] = character.Name, ["action"] = action }; }
+        var name = Required(cmd, "name");
+        if (!character.HasExpression(name))
+            throw new ArgumentException("표정을 찾을 수 없음: " + name + " (가능: " + string.Join(", ", new List<string>(character.ExpressionNames).ToArray()) + ")");
+        if (action == "enter") character.EnterExpression(name, cmd.Value<bool?>("transient") ?? false);
+        else if (action == "exit") character.ExitExpression(name);
+        else throw new ArgumentException("action 은 enter / exit / exit_all");
+        return new JObject { ["character"] = character.Name, ["name"] = name, ["action"] = action };
+    }
+
+    // {"type":"dance","action":"play"|"pause"|"stop"|"seek","player":"MMD Player","motion":"TestDance","time":3.5}
+    private JToken CmdDance(JObject cmd)
+    {
+        var player = FindAsset<MMDPlayerAsset>(cmd.Value<string>("player"));
+        var action = (cmd.Value<string>("action") ?? "play").ToLowerInvariant();
+        if (action != "play" && action != "pause" && action != "stop" && action != "seek" && action != "load")
+            throw new ArgumentException("action 은 play / pause / stop / seek / load");
+        var time = cmd.Value<float?>("time") ?? 0f;
+
+        var motion = cmd.Value<string>("motion");
+        bool changed = false;
+        object oldReader = Safe<object>(() => player.UnityVMDPlayer != null ? player.UnityVMDPlayer.VMDReader : null, null);
+        if (!string.IsNullOrEmpty(motion))
+        {
+            var uri = ResolveResourceUri("MMD.Motion", motion);
+            if (player.MotionVMDSource != uri)
+            {
+                player.SetDataInput("MotionVMDSource", uri, true);
+                changed = true;
+            }
+        }
+        if (string.IsNullOrEmpty(player.MotionVMDSource))
+            throw new ArgumentException(player.Name + " 에 모션(VMD)이 설정되지 않음 - motion 으로 지정하세요");
+
+        Func<JToken> run = () =>
+        {
+            switch (action)
+            {
+                case "play": CallOrThrow(player, "Play"); break;
+                case "pause": CallOrThrow(player, "Pause"); break;
+                case "stop": CallOrThrow(player, "Stop"); break;
+                case "seek": CallOrThrow(player, "Seek", time); break;
+            }
+            return new JObject
+            {
+                ["player"] = player.Name, ["action"] = action, ["danceName"] = FileStem(player.MotionVMDSource),
+                ["duration"] = Round(GetTotalFrames(player) / (float)Math.Max(1, player.FPS)),
+            };
+        };
+
+        if (!changed) return run();
+
+        // 모션 파일은 비동기로 로딩된다. 새 모션이 준비되면 실행하고 그때 응답한다.
+        var reply = Defer();
+        var deadline = UnityEngine.Time.realtimeSinceStartup + 15f;
+        pendingTasks.Add(() =>
+        {
+            var reader = Safe<object>(() => player.UnityVMDPlayer != null ? player.UnityVMDPlayer.VMDReader : null, null);
+            if (reader != null && !ReferenceEquals(reader, oldReader) && GetTotalFrames(player) > 0)
+            {
+                try { reply(action == "load" ? new JObject { ["player"] = player.Name, ["action"] = "load", ["danceName"] = FileStem(player.MotionVMDSource) } : run(), null); }
+                catch (Exception e) { reply(null, (e is TargetInvocationException && e.InnerException != null ? e.InnerException : e).Message); }
+                return true;
+            }
+            if (UnityEngine.Time.realtimeSinceStartup > deadline)
+            {
+                reply(null, "모션 로딩 시간 초과: " + player.MotionVMDSource);
+                return true;
+            }
+            return false;
+        });
+        return null;
+    }
+
+    // {"type":"set","asset":"Environment","key":"Source","value":"Ruins"}
+    // -> 아무 에셋의 설정값 변경 (편집기에서 값을 바꾸는 것과 같음). 리소스 이름은 자동으로 URI로 변환 시도.
+    private JToken CmdSet(JObject cmd)
+    {
+        var assetName = Required(cmd, "asset");
+        var key = Required(cmd, "key");
+        var asset = FindAsset<Asset>(assetName);
+        var field = asset.GetType().GetField(key, BindingFlags.Public | BindingFlags.Instance);
+        if (field == null) throw new ArgumentException(asset.Name + " 에 '" + key + "' 설정이 없음");
+        var token = cmd["value"];
+        object value;
+        if (typeof(Asset).IsAssignableFrom(field.FieldType))
+            value = token == null || token.Type == JTokenType.Null ? null : FindAssetOfType(field.FieldType, (string)token);
+        else if (field.FieldType == typeof(string) && token != null && token.Type == JTokenType.String)
+            value = ResolveStringValue(field, (string)token);
+        else
+            value = token == null ? null : token.ToObject(field.FieldType);
+        asset.SetDataInput(key, value, true);
+        return new JObject { ["asset"] = asset.Name, ["key"] = key, ["value"] = ToJ(value) };
+    }
+
+    // {"type":"invoke_trigger","asset":"Character 1","trigger":"ImportVRMExpressions"}  (편집기의 버튼 누르기)
+    private JToken CmdInvokeTrigger(JObject cmd)
+    {
+        var assetName = Required(cmd, "asset");
+        var trigger = Required(cmd, "trigger");
+        var asset = FindAsset<Asset>(assetName);
+        asset.InvokeTrigger(trigger);
+        return new JObject { ["asset"] = asset.Name, ["trigger"] = trigger };
+    }
+
+    // {"type":"list_resources","query":"CharacterAnimation"|"Environment"|"MMD.Motion"|...}
+    private static JToken ListResources(string query)
+    {
+        var arr = new JArray();
+        var results = Context.ResourceManager.ProvideResources(query);
+        if (results == null) return arr;
+        foreach (var r in results)
+        {
+            if (r == null || r.resources == null) continue;
+            foreach (var res in r.resources)
+            {
+                var uri = SafeString(() => GetMember(res, "uri"));
+                arr.Add(new JObject
+                {
+                    ["label"] = SafeString(() => GetMember(res, "label")),
+                    ["category"] = SafeString(() => GetMember(res, "category")),
+                    ["name"] = FileStem(uri),
+                    ["uri"] = uri,
+                    ["provider"] = r.providerName,
+                });
+            }
+        }
+        return arr;
+    }
+
+    // 이름/라벨/파일이름/URI 중 무엇을 줘도 리소스 URI로 바꿔준다
+    private static string ResolveResourceUri(string query, string nameOrUri)
+    {
+        if (nameOrUri.Contains("://")) return nameOrUri;
+        string partial = null;
+        foreach (JObject r in (JArray)ListResources(query))
+        {
+            var label = r.Value<string>("label");
+            var name = r.Value<string>("name");
+            var uri = r.Value<string>("uri");
+            if (string.Equals(label, nameOrUri, StringComparison.OrdinalIgnoreCase) || string.Equals(name, nameOrUri, StringComparison.OrdinalIgnoreCase))
+                return uri;
+            if (partial == null && name != null && name.IndexOf(nameOrUri, StringComparison.OrdinalIgnoreCase) >= 0) partial = uri;
+        }
+        if (partial != null) return partial;
+        throw new ArgumentException("'" + nameOrUri + "' 리소스를 찾을 수 없음 (list_resources query=" + query + " 로 목록 확인)");
+    }
+
+    private static string ResolveStringValue(FieldInfo field, string value)
+    {
+        if (value.Contains("://") || value.Length == 0) return value;
+        foreach (var a in field.GetCustomAttributes(true))
+        {
+            if (a.GetType().Name != "AutoCompleteResourceAttribute") continue;
+            var q = SafeString(() => GetMember(a, "Type") ?? GetMember(a, "Query") ?? GetMember(a, "ResourceType"));
+            if (string.IsNullOrEmpty(q)) continue;
+            try { return ResolveResourceUri(q, value); } catch (Exception) { }
+        }
+        return value;
+    }
+
+    private static T FindAsset<T>(string nameOrId) where T : Asset
+    {
+        return (T)FindAssetOfType(typeof(T), nameOrId);
+    }
+
+    private static Asset FindAssetOfType(System.Type type, string nameOrId)
+    {
+        Asset first = null;
+        foreach (var a in Context.OpenedScene.GetAssetList())
+        {
+            if (a == null || !type.IsInstanceOfType(a)) continue;
+            if (string.IsNullOrEmpty(nameOrId)) return a; // 이름을 안 주면 그 종류의 첫 번째 에셋
+            if (a.Id.ToString() == nameOrId || string.Equals(a.Name, nameOrId, StringComparison.OrdinalIgnoreCase)) return a;
+            if (first == null && a.Name.IndexOf(nameOrId, StringComparison.OrdinalIgnoreCase) >= 0) first = a;
+        }
+        if (first != null) return first;
+        throw new ArgumentException(type.Name + " '" + nameOrId + "' 을(를) 찾을 수 없음");
+    }
+
+    private static void CallOrThrow(object obj, string method, params object[] args)
+    {
+        var m = obj.GetType().GetMethod(method, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+        if (m == null) throw new MissingMethodException(obj.GetType().Name, method);
+        m.Invoke(obj, args);
+    }
+
+    private static string Required(JObject cmd, string key)
+    {
+        var v = cmd.Value<string>(key);
+        if (string.IsNullOrEmpty(v)) throw new ArgumentException("'" + key + "' 가 필요함");
+        return v;
+    }
+
     // ---------------- WebSocket 세션 ----------------
     public class EventBridgeSocketBehavior : WebSocketBehavior
     {
@@ -1182,37 +1578,35 @@ public class WarudoEventBridgeAsset : Asset
             Send(hello.ToString(Formatting.None));
         }
 
+        public void Reply(string json)
+        {
+            try { Send(json); } catch (Exception) { }
+        }
+
         protected override void OnMessage(MessageEventArgs e)
         {
-            string type = null;
             var text = e.Data != null ? e.Data.Trim() : "";
+            JObject cmd;
             if (text.StartsWith("{"))
             {
-                try { type = JObject.Parse(text).Value<string>("type"); } catch (Exception) { }
+                try { cmd = JObject.Parse(text); }
+                catch (Exception ex)
+                {
+                    Reply(new JObject { ["type"] = "error", ["data"] = "invalid JSON: " + ex.Message }.ToString(Formatting.None));
+                    return;
+                }
             }
-            else type = text;
+            else cmd = new JObject { ["type"] = text };
 
-            switch (type)
+            // ping 은 바로 응답, 나머지는 Unity 메인 스레드(OnUpdate)에서 처리
+            if (cmd.Value<string>("type") == "ping")
             {
-                case "get_state":
-                case "state":
-                    var snap = lastStateJson;
-                    if (snap != null)
-                        Send(new JObject
-                        {
-                            ["type"] = "state",
-                            ["timestamp"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-                            ["data"] = JObject.Parse(snap)
-                        }.ToString(Formatting.None));
-                    else stateRequested = true;
-                    break;
-                case "ping":
-                    Send(new JObject { ["type"] = "pong", ["timestamp"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() }.ToString(Formatting.None));
-                    break;
-                default:
-                    Send(new JObject { ["type"] = "error", ["data"] = "unknown command: " + type }.ToString(Formatting.None));
-                    break;
+                var pong = new JObject { ["type"] = "pong", ["timestamp"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() };
+                if (cmd["id"] != null) pong["id"] = cmd["id"];
+                Reply(pong.ToString(Formatting.None));
+                return;
             }
+            commandQueue.Enqueue(new KeyValuePair<EventBridgeSocketBehavior, JObject>(this, cmd));
         }
     }
 
@@ -1304,4 +1698,36 @@ public class SendEventBridgeEventNode : Warudo.Core.Graphs.Node
 
     [FlowOutput]
     public Warudo.Core.Graphs.Continuation Exit;
+}
+
+// ---------------- 블루프린트 노드: WebSocket 메시지로 블루프린트 실행 ----------------
+// 클라이언트가 {"type":"trigger","name":"<메시지 이름>","data":...} 를 보내면 실행된다.
+[NodeType(Id = "b3e8a1d4-6c2f-4f7a-9e15-2d4c8b7a6f30", Title = "On Event Bridge Message", Category = "Event Bridge")]
+public class OnEventBridgeMessageNode : Warudo.Core.Graphs.Node
+{
+    [DataInput]
+    [Label("메시지 이름")]
+    [Description("비워두면 모든 trigger 메시지에 실행")]
+    public string MessageName = "my_trigger";
+
+    [DataOutput]
+    [Label("받은 이름")]
+    public string ReceivedName() { return receivedName; }
+
+    [DataOutput]
+    [Label("데이터")]
+    public string Data() { return receivedData; }
+
+    [FlowOutput]
+    public Warudo.Core.Graphs.Continuation Exit;
+
+    private string receivedName = "";
+    private string receivedData = "";
+
+    public void Fire(string name, string data)
+    {
+        receivedName = name ?? "";
+        receivedData = data ?? "";
+        InvokeFlow(nameof(Exit), false);
+    }
 }

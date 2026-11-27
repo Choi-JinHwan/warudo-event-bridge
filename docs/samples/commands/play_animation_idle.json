@@ -1,0 +1,45 @@
+{
+  "request": {
+    "type": "play_animation",
+    "id": "a3",
+    "character": "Character 1",
+    "animation": "AGIA_Idle_generic_01",
+    "mode": "idle"
+  },
+  "responses": [
+    {
+      "type": "character_animation_changed",
+      "timestamp": 1795783521791,
+      "seq": 83,
+      "data": {
+        "id": "29399e49-1c26-41bb-b40f-294dc0590f68",
+        "name": "Character 1",
+        "playingAnimations": [
+          {
+            "layer": 0,
+            "clip": "AGIA_Idle_generic_01",
+            "weight": 1.0,
+            "time": 304.04,
+            "normalizedTime": 44.712,
+            "length": 6.8,
+            "speed": 1.0,
+            "isPlaying": true,
+            "isLooping": true
+          }
+        ]
+      }
+    },
+    {
+      "type": "result",
+      "command": "play_animation",
+      "id": "a3",
+      "data": {
+        "character": "Character 1",
+        "animation": "AGIA_Idle_generic_01",
+        "uri": "character-animation://resources/Animations/AGIA/01_Idles/AGIA_Idle_generic_01",
+        "mode": "idle"
+      },
+      "ok": true
+    }
+  ]
+}

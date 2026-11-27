@@ -1,0 +1,22 @@
+{
+  "request": {
+    "type": "set",
+    "id": "a8",
+    "asset": "Warudo Event Bridge",
+    "key": "IdleStateInterval",
+    "value": 5
+  },
+  "responses": [
+    {
+      "type": "result",
+      "command": "set",
+      "id": "a8",
+      "data": {
+        "asset": "Warudo Event Bridge",
+        "key": "IdleStateInterval",
+        "value": 5.0
+      },
+      "ok": true
+    }
+  ]
+}

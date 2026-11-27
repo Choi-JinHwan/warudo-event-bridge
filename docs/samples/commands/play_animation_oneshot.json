@@ -1,0 +1,67 @@
+{
+  "request": {
+    "type": "play_animation",
+    "id": "a2",
+    "character": "Character 1",
+    "animation": "AGIA_Other_wave_hands_01",
+    "mode": "oneshot"
+  },
+  "responses": [
+    {
+      "type": "result",
+      "command": "play_animation",
+      "id": "a2",
+      "data": {
+        "character": "Character 1",
+        "animation": "AGIA_Other_wave_hands_01",
+        "uri": "character-animation://resources/Animations/AGIA/03_Others/AGIA_Other_wave_hands_01",
+        "mode": "oneshot",
+        "length": 0.733
+      },
+      "ok": true
+    },
+    {
+      "type": "character_animation_changed",
+      "timestamp": 1795783521210,
+      "seq": 81,
+      "data": {
+        "id": "29399e49-1c26-41bb-b40f-294dc0590f68",
+        "name": "Character 1",
+        "playingAnimations": [
+          {
+            "layer": 0,
+            "clip": "AGIA_Idle_generic_01",
+            "weight": 1.0,
+            "time": 303.331,
+            "normalizedTime": 44.607,
+            "length": 6.8,
+            "speed": 1.0,
+            "isPlaying": true,
+            "isLooping": true
+          },
+          {
+            "layer": 1,
+            "clip": "AGIA_Other_wave_hands_01",
+            "weight": 1.0,
+            "time": 0.017,
+            "normalizedTime": 0.023,
+            "length": 0.733,
+            "speed": 1.0,
+            "isPlaying": true,
+            "isLooping": true
+          }
+        ]
+      }
+    },
+    {
+      "type": "animation_ended",
+      "timestamp": 1795783521774,
+      "seq": 82,
+      "data": {
+        "character": "Character 1",
+        "animation": "AGIA_Other_wave_hands_01",
+        "uri": "character-animation://resources/Animations/AGIA/03_Others/AGIA_Other_wave_hands_01"
+      }
+    }
+  ]
+}

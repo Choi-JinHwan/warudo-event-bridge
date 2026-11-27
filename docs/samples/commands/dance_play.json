@@ -1,0 +1,107 @@
+{
+  "request": {
+    "type": "dance",
+    "id": "d1",
+    "action": "play",
+    "motion": "TestDance"
+  },
+  "responses": [
+    {
+      "type": "dance_changed",
+      "timestamp": 1795783798544,
+      "seq": 38,
+      "data": {
+        "id": "9f3df1c3-7a20-4505-8446-d4eb88783943",
+        "name": "MMD Player",
+        "active": true,
+        "enabled": true,
+        "isPlaying": false,
+        "danceName": "TestDance",
+        "motionSource": "mmdmotion://data/MMD/TestDance.vmd",
+        "vmdMotionName": "TestModel",
+        "currentTime": 0.0,
+        "currentFrame": 0.0,
+        "totalFrames": 300,
+        "duration": 10.0,
+        "progress": 0.0,
+        "remaining": 10.0,
+        "fps": 30,
+        "loop": false,
+        "volume": 0.5,
+        "manualPlayback": false,
+        "playFaceAnimation": false,
+        "music": {
+          "name": null,
+          "source": null,
+          "offset": 0.0,
+          "usingMusic": false,
+          "musicPlayer": null
+        },
+        "camera": {
+          "name": null,
+          "source": null,
+          "cameraAsset": "Camera 1"
+        },
+        "character": {
+          "id": "29399e49-1c26-41bb-b40f-294dc0590f68",
+          "name": "Character 1"
+        },
+        "previousMotionSource": ""
+      }
+    },
+    {
+      "type": "result",
+      "command": "dance",
+      "id": "d1",
+      "ok": true,
+      "data": {
+        "player": "MMD Player",
+        "action": "play",
+        "danceName": "TestDance",
+        "duration": 10.0
+      }
+    },
+    {
+      "type": "dance_started",
+      "timestamp": 1795783798715,
+      "seq": 43,
+      "data": {
+        "id": "9f3df1c3-7a20-4505-8446-d4eb88783943",
+        "name": "MMD Player",
+        "active": true,
+        "enabled": true,
+        "isPlaying": true,
+        "danceName": "TestDance",
+        "motionSource": "mmdmotion://data/MMD/TestDance.vmd",
+        "vmdMotionName": "TestModel",
+        "currentTime": 0.06,
+        "currentFrame": 1.792,
+        "totalFrames": 300,
+        "duration": 10.0,
+        "progress": 0.006,
+        "remaining": 9.94,
+        "fps": 30,
+        "loop": false,
+        "volume": 0.5,
+        "manualPlayback": false,
+        "playFaceAnimation": false,
+        "music": {
+          "name": null,
+          "source": null,
+          "offset": 0.0,
+          "usingMusic": false,
+          "musicPlayer": null
+        },
+        "camera": {
+          "name": null,
+          "source": null,
+          "cameraAsset": "Camera 1"
+        },
+        "character": {
+          "id": "29399e49-1c26-41bb-b40f-294dc0590f68",
+          "name": "Character 1"
+        }
+      }
+    }
+  ]
+}

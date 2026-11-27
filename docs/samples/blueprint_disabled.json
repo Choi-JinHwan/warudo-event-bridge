@@ -22,8 +22,7 @@
         "id": "4b7a9f7e-6979-4653-9375-ffc637a319ef",
         "name": "ON_WEBSOCKET_ACTION",
         "type": "OnWebSocketActionNode"
-      },
-      "... (1 more)"
+      }
     ]
   }
 }

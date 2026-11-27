@@ -1,0 +1,13 @@
+{
+  "request": {
+    "type": "ping",
+    "id": "a10"
+  },
+  "responses": [
+    {
+      "type": "pong",
+      "timestamp": 1795783531347,
+      "id": "a10"
+    }
+  ]
+}

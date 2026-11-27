@@ -1,0 +1,17 @@
+{
+  "request": {
+    "type": "expression",
+    "id": "a6",
+    "character": "Character 1",
+    "name": "Smile"
+  },
+  "responses": [
+    {
+      "type": "result",
+      "command": "expression",
+      "id": "a6",
+      "ok": false,
+      "error": "표정을 찾을 수 없음: Smile (가능: Joy, Angry, Sorrow, Fun, Gao, Wink, Cry, Doya, Nagomi, ＞＜, Guruguru, Awawa, Musu, Namaiki, NoCoat, NoHat, NoWings, NoShoes, NoTail, NoBandAid)"
+    }
+  ]
+}

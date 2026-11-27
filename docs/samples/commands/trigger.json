@@ -1,0 +1,133 @@
+{
+  "request": {
+    "type": "trigger",
+    "id": "a4",
+    "name": "ewb_trigger",
+    "data": {
+      "from": "client",
+      "n": 1
+    }
+  },
+  "responses": [
+    {
+      "type": "custom",
+      "timestamp": 1795783523823,
+      "seq": 84,
+      "data": {
+        "name": "ewb_trigger",
+        "data": {
+          "from": "client",
+          "n": 1
+        },
+        "blueprint": {
+          "id": "2b316be4-94af-4886-84bf-be32378e9403",
+          "name": "New Blueprint"
+        },
+        "nodeId": "68922d68-b38c-4b5d-9846-00c62cbf5253"
+      }
+    },
+    {
+      "type": "result",
+      "command": "trigger",
+      "id": "a4",
+      "data": {
+        "name": "ewb_trigger",
+        "fired": 1,
+        "nodes": [
+          {
+            "blueprint": "New Blueprint",
+            "nodeId": "ca753e64-784e-4e7f-b631-35eb2a01d3fd"
+          }
+        ]
+      },
+      "ok": true
+    },
+    {
+      "type": "blueprint_flow",
+      "timestamp": 1795783523828,
+      "seq": 85,
+      "data": {
+        "blueprint": {
+          "id": "2b316be4-94af-4886-84bf-be32378e9403",
+          "name": "New Blueprint",
+          "enabled": true
+        },
+        "node": {
+          "id": "ca753e64-784e-4e7f-b631-35eb2a01d3fd",
+          "name": "On Event Bridge Message",
+          "type": "OnEventBridgeMessageNode",
+          "typeTitle": "On Event Bridge Message"
+        },
+        "outputPort": "Exit",
+        "executedNodes": [
+          {
+            "id": "ca753e64-784e-4e7f-b631-35eb2a01d3fd",
+            "name": "On Event Bridge Message",
+            "type": "OnEventBridgeMessageNode",
+            "typeTitle": "On Event Bridge Message",
+            "inputs": {
+              "MessageName": "ewb_trigger"
+            }
+          },
+          {
+            "id": "68922d68-b38c-4b5d-9846-00c62cbf5253",
+            "name": "Send WebSocket Event",
+            "type": "SendEventBridgeEventNode",
+            "typeTitle": "Send WebSocket Event",
+            "inputs": {
+              "EventName": "ewb_trigger",
+              "Data": {
+                "connectedFrom": {
+                  "node": {
+                    "id": "ca753e64-784e-4e7f-b631-35eb2a01d3fd",
+                    "name": "On Event Bridge Message",
+                    "type": "OnEventBridgeMessageNode",
+                    "typeTitle": "On Event Bridge Message"
+                  },
+                  "port": "Data"
+                },
+                "value": "{\"from\":\"client\",\"n\":1}"
+              }
+            }
+          }
+        ],
+        "steps": [
+          {
+            "kind": "flow",
+            "from": {
+              "id": "ca753e64-784e-4e7f-b631-35eb2a01d3fd",
+              "name": "On Event Bridge Message",
+              "type": "OnEventBridgeMessageNode",
+              "typeTitle": "On Event Bridge Message"
+            },
+            "fromPort": "Exit",
+            "to": {
+              "id": "68922d68-b38c-4b5d-9846-00c62cbf5253",
+              "name": "Send WebSocket Event",
+              "type": "SendEventBridgeEventNode",
+              "typeTitle": "Send WebSocket Event"
+            },
+            "toPort": "Enter"
+          },
+          {
+            "kind": "data",
+            "from": {
+              "id": "ca753e64-784e-4e7f-b631-35eb2a01d3fd",
+              "name": "On Event Bridge Message",
+              "type": "OnEventBridgeMessageNode",
+              "typeTitle": "On Event Bridge Message"
+            },
+            "fromPort": "Data",
+            "to": {
+              "id": "68922d68-b38c-4b5d-9846-00c62cbf5253",
+              "name": "Send WebSocket Event",
+              "type": "SendEventBridgeEventNode",
+              "typeTitle": "Send WebSocket Event"
+            },
+            "toPort": "Data"
+          }
+        ]
+      }
+    }
+  ]
+}

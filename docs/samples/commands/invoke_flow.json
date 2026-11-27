@@ -1,0 +1,110 @@
+{
+  "request": {
+    "type": "invoke_flow",
+    "id": "a5",
+    "blueprint": "New Blueprint",
+    "node": "OnWebSocketActionNode",
+    "port": "Exit"
+  },
+  "responses": [
+    {
+      "type": "custom",
+      "timestamp": 1795783526913,
+      "seq": 87,
+      "data": {
+        "name": "ewb_test",
+        "data": {
+          "hello": "warudo",
+          "n": 1
+        },
+        "blueprint": {
+          "id": "2b316be4-94af-4886-84bf-be32378e9403",
+          "name": "New Blueprint"
+        },
+        "nodeId": "560fe951-0474-4e79-8eb1-ad98cf88840b"
+      }
+    },
+    {
+      "type": "result",
+      "command": "invoke_flow",
+      "id": "a5",
+      "data": {
+        "blueprint": "New Blueprint",
+        "node": {
+          "id": "068e34be-cb03-4334-9f91-e7ac21c7710b",
+          "name": "ON_WEBSOCKET_ACTION",
+          "type": "OnWebSocketActionNode",
+          "typeTitle": "ON_WEBSOCKET_ACTION"
+        },
+        "port": "Exit"
+      },
+      "ok": true
+    },
+    {
+      "type": "blueprint_flow",
+      "timestamp": 1795783526918,
+      "seq": 88,
+      "data": {
+        "blueprint": {
+          "id": "2b316be4-94af-4886-84bf-be32378e9403",
+          "name": "New Blueprint",
+          "enabled": true
+        },
+        "node": {
+          "id": "068e34be-cb03-4334-9f91-e7ac21c7710b",
+          "name": "ON_WEBSOCKET_ACTION",
+          "type": "OnWebSocketActionNode",
+          "typeTitle": "ON_WEBSOCKET_ACTION"
+        },
+        "outputPort": "Exit",
+        "executedNodes": [
+          {
+            "id": "068e34be-cb03-4334-9f91-e7ac21c7710b",
+            "name": "ON_WEBSOCKET_ACTION",
+            "type": "OnWebSocketActionNode",
+            "typeTitle": "ON_WEBSOCKET_ACTION",
+            "inputs": {
+              "Info": "Send a JSON string like { \"action\": **\"ewb_test\"** } to **ws://localhost:19190** to trigger the exit flow.",
+              "Action": "ewb_test",
+              "DataType": {
+                "label": "None",
+                "value": 0,
+                "description": null,
+                "icon": null
+              }
+            }
+          },
+          {
+            "id": "560fe951-0474-4e79-8eb1-ad98cf88840b",
+            "name": "Send WebSocket Event",
+            "type": "SendEventBridgeEventNode",
+            "typeTitle": "Send WebSocket Event",
+            "inputs": {
+              "EventName": "ewb_test",
+              "Data": "{\"hello\":\"warudo\",\"n\":1}"
+            }
+          }
+        ],
+        "steps": [
+          {
+            "kind": "flow",
+            "from": {
+              "id": "068e34be-cb03-4334-9f91-e7ac21c7710b",
+              "name": "ON_WEBSOCKET_ACTION",
+              "type": "OnWebSocketActionNode",
+              "typeTitle": "ON_WEBSOCKET_ACTION"
+            },
+            "fromPort": "Exit",
+            "to": {
+              "id": "560fe951-0474-4e79-8eb1-ad98cf88840b",
+              "name": "Send WebSocket Event",
+              "type": "SendEventBridgeEventNode",
+              "typeTitle": "Send WebSocket Event"
+            },
+            "toPort": "Enter"
+          }
+        ]
+      }
+    }
+  ]
+}

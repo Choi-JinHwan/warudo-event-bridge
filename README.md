@@ -1,43 +1,39 @@
 # warudo-event-bridge
 
-Warudo 안에서 일어나는 일(춤, 캐릭터·배경 교체, 블루프린트 실행, 에셋 변경 등)을 **WebSocket으로 실시간 전송**하는 Warudo Playground 플러그인입니다.
+Warudo와 외부 프로그램을 **WebSocket으로 양방향 연결**하는 Warudo Playground 플러그인입니다.
 
-OBS 오버레이, 방송 봇, 외부 프로그램이 "지금 무슨 춤을 추는지", "어떤 블루프린트가 실행됐는지"를 바로 받아볼 수 있습니다.
+- **Warudo → 밖**: 춤, 캐릭터·배경 교체, 애니메이션, 블루프린트 실행(실행된 노드와 설정값까지), 에셋 변경을 실시간 전송
+- **밖 → Warudo**: 애니메이션 재생, 표정, 춤 재생/정지, 블루프린트 트리거, 아무 노드 실행, 설정값 변경
 
 ```
-Warudo ──(WebSocket ws://127.0.0.1:19830/)──▶ OBS 오버레이 / 봇 / 스크립트
+                 ┌──── 이벤트 (dance_started, blueprint_flow, ...) ────▶
+Warudo ◀── ws://127.0.0.1:19830/ ──▶ OBS 오버레이 / 방송 봇 / 스크립트
+                 ◀──── 명령 (play_animation, trigger, dance, ...) ─────
 ```
 
 - Unity나 Warudo SDK 없이 `.cs` 파일 하나로 동작 (Playground 핫리로드)
 - 싱글 인스턴스: 씬에 하나만 추가 가능, 재컴파일 시 이전 서버 자동 정리
-- 블루프린트에서 직접 이벤트를 보내는 `Send WebSocket Event` 노드 포함
-- Warudo 0.15.1에서 테스트
+- 블루프린트 노드 2개: `Send WebSocket Event`(블루프린트 → 클라이언트), `On Event Bridge Message`(클라이언트 → 블루프린트)
+- Warudo 0.15.1에서 테스트, 자동 테스트 포함
 
-## 설치
+## 문서
 
-1. [`src/WarudoEventBridge.cs`](src/WarudoEventBridge.cs)를 Warudo의 Playground 폴더에 복사합니다.
-   ```
-   <Steam>\steamapps\common\Warudo\Warudo_Data\StreamingAssets\Playground\
-   ```
-   Warudo가 켜져 있으면 자동으로 컴파일됩니다.
-2. Warudo 편집기에서 **에셋 + → Integrations → Warudo Event Bridge**를 추가합니다.
-3. 에셋 상단에 `🟢 실행 중: ws://127.0.0.1:19830/`이 보이면 완료입니다.
+| 문서 | 내용 |
+|---|---|
+| [**설치 매뉴얼**](docs/INSTALL.md) | 그림으로 보는 설치·확인·블루프린트 연결·문제 해결 |
+| [**예시 응답**](docs/RESPONSES.md) | 이벤트와 명령의 실제 요청/응답 |
+| [`docs/samples/`](docs/samples) | 이벤트 타입별 실제 메시지 (JSON) |
+| [`docs/samples/commands/`](docs/samples/commands) | 명령별 요청 + 받은 메시지 순서 (JSON) |
 
-> 스크립트를 교체(핫리로드)한 뒤에는 편집기에서 **Ctrl+R**로 새로고침해야 속성 패널이 다시 보입니다. 서버는 계속 동작합니다.
+## 빠른 시작
 
-### 설정 (에셋 속성)
+1. [`src/WarudoEventBridge.cs`](src/WarudoEventBridge.cs)를 `<Steam>\steamapps\common\Warudo\Warudo_Data\StreamingAssets\Playground\` 에 복사
+2. Warudo 편집기 **+ → Integrations → Warudo Event Bridge** 추가
+3. 에셋에 `🟢 실행 중: ws://127.0.0.1:19830/` 이 보이면 완료
 
-| 항목 | 기본값 | 설명 |
-|---|---|---|
-| 포트 | `19830` | WebSocket 포트 |
-| LAN 접속 허용 | 끔 | 끄면 이 PC(127.0.0.1)에서만 접속 가능 |
-| 춤 중 상태 전송 간격 | `0.5`초 | 춤 재생 중 전체 상태(`state`) 전송 주기. 0이면 끔 |
-| 대기 중 상태 전송 간격 | `5`초 | 춤이 없을 때 `state` 전송 주기. 0이면 끔 |
-| 캐릭터 애니메이션 정보 포함 | 켬 | 재생 중인 애니메이션 클립·가중치 포함 |
-| 블루프린트 실행 감지 | 켬 | `blueprint_flow` 이벤트 |
-| 에셋 속성 변경 감지 | 켬 | `asset_property_changed` 이벤트 |
-| 속성 변경 확인 간격 | `0.25`초 | |
-| 위치/회전(Transform) 변경 포함 | 끔 | 카메라·캐릭터 이동 시 계속 발생하므로 기본은 끔 |
+![에셋](docs/images/02-asset-running.jpg)
+
+자세한 내용과 설정 설명은 [설치 매뉴얼](docs/INSTALL.md)을 보세요.
 
 ## 메시지 형식
 
@@ -126,22 +122,45 @@ Warudo ──(WebSocket ws://127.0.0.1:19830/)──▶ OBS 오버레이 / 봇 /
 - `inputs`: 노드의 설정값. 에셋 ID는 `{id, name}`으로, 리소스 경로는 `{value, name}`으로 풀어서 보냅니다.
 - `connectedFrom`: 다른 노드에서 값이 연결된 입력. 이때 `value`는 노드에 저장된 기본값이고, 실제 값은 연결된 노드에서 옵니다.
 
-### 클라이언트 → 서버
+### 이벤트 추가 (명령 관련)
 
-| 보내는 것 | 응답 |
+| type | 언제 |
 |---|---|
-| `get_state` 또는 `{"type":"get_state"}` | 현재 전체 상태 (`state`) |
-| `ping` 또는 `{"type":"ping"}` | `pong` |
+| `animation_ended` | `play_animation`(oneshot)으로 재생한 애니메이션이 끝남 |
+| `result` | 명령에 대한 응답 (보낸 클라이언트에게만) |
 
-## 블루프린트에서 직접 보내기
+## 명령 (클라이언트 → Warudo)
 
-블루프린트 팔레트의 **Event Bridge → Send WebSocket Event** 노드를 흐름에 연결하면, 실행될 때 연결된 모든 클라이언트에 이렇게 전송됩니다.
+`{"type": "명령", "id": "아무값", ...}` 을 보내면 `{"type":"result","id":"같은값","command":"명령","ok":true,"data":{...}}` 로 응답합니다.
+실패하면 `"ok": false, "error": "이유"`. 실제 요청/응답은 [예시 응답](docs/RESPONSES.md)에 있습니다.
 
-```json
-{ "type": "custom", "data": { "name": "my_event", "data": { "hello": "warudo" }, "blueprint": { "name": "..." } } }
-```
+| 명령 | 예시 | 하는 일 |
+|---|---|---|
+| `get_state` | `{"type":"get_state"}` | 현재 전체 상태 (`state` 로 응답) |
+| `ping` | `{"type":"ping"}` | `pong` |
+| `play_animation` | `{"type":"play_animation","animation":"AGIA_Other_wave_hands_01"}` | 원샷 애니메이션 재생. 끝나면 `animation_ended` |
+| | `{"type":"play_animation","animation":"AGIA_Idle_cat_01","mode":"idle"}` | 기본 대기 애니메이션 변경 (씬에 저장됨) |
+| `expression` | `{"type":"expression","name":"Joy"}` / `"action":"exit"` / `"exit_all"` | 표정 켜기/끄기 |
+| `dance` | `{"type":"dance","action":"play","motion":"MyDance"}` | 춤 재생·`pause`·`stop`·`seek`(`time`)·`load` |
+| `trigger` | `{"type":"trigger","name":"my_trigger","data":{...}}` | **On Event Bridge Message** 노드가 있는 블루프린트 실행 |
+| `invoke_flow` | `{"type":"invoke_flow","blueprint":"BP 이름","node":"노드 id/타입","port":"Exit"}` | 기존 블루프린트의 아무 노드 출력을 직접 실행 |
+| `set` | `{"type":"set","asset":"Environment","key":"Source","value":"Ruins"}` | 아무 에셋 설정값 변경 (편집기에서 바꾸는 것과 같음) |
+| `invoke_trigger` | `{"type":"invoke_trigger","asset":"Character 1","trigger":"..."}` | 에셋의 버튼 누르기 |
+| `list_animations` | `{"type":"list_animations"}` | 사용 가능한 캐릭터 애니메이션 목록 |
+| `list_resources` | `{"type":"list_resources","query":"Environment"}` | 리소스 목록 (`CharacterAnimation`, `Environment`, `MMD.Motion` 등) |
 
-데이터 칸에 JSON을 쓰면 객체로, 그 외는 문자열로 보냅니다.
+- `character` / `player` / `asset` 은 이름 또는 id. 생략하면 그 종류의 첫 번째 에셋.
+- `animation`, `motion`, 리소스 `value` 는 파일 이름·라벨·일부 이름·전체 URI 모두 됩니다.
+- 명령은 에셋 설정 **외부 명령 허용**이 켜져 있을 때만 동작합니다 (기본 켬). LAN 접속을 켤 때는 주의하세요.
+
+## 블루프린트 노드
+
+블루프린트 팔레트의 **Event Bridge** 카테고리 ([그림 포함 설명](docs/INSTALL.md#5-블루프린트-노드)).
+
+| 노드 | 방향 | 설명 |
+|---|---|---|
+| **Send WebSocket Event** | 블루프린트 → 클라이언트 | 실행되면 `{"type":"custom","data":{"name":이벤트 이름,"data":데이터}}` 전송. 데이터가 JSON이면 객체로 |
+| **On Event Bridge Message** | 클라이언트 → 블루프린트 | `trigger` 명령을 받으면 실행. 출력: `받은 이름`, `데이터` |
 
 ## 예시
 
@@ -149,6 +168,7 @@ Warudo ──(WebSocket ws://127.0.0.1:19830/)──▶ OBS 오버레이 / 봇 /
 |---|---|---|
 | [`examples/browser/overlay.html`](examples/browser/overlay.html) | OBS 브라우저 소스용 오버레이 (현재 춤·진행 바·캐릭터·배경·최근 이벤트) | OBS → 브라우저 소스 → 로컬 파일 |
 | [`examples/python/client.py`](examples/python/client.py) | 이벤트 요약 출력 + `on_event()`에 동작 연결, 자동 재연결 | `pip install websockets` → `python client.py` |
+| [`examples/python/send_command.py`](examples/python/send_command.py) | 명령 보내고 결과·이벤트 출력 | `python send_command.py '{"type":"play_animation","animation":"wave_hands"}'` |
 | [`examples/node/client.mjs`](examples/node/client.mjs) | Node.js 클라이언트 | `npm install ws` → `node client.mjs` |
 | [`examples/powershell/listen.ps1`](examples/powershell/listen.ps1) | 설치 없이 Windows에서 바로 확인, JSONL 로그 저장 | `powershell -ExecutionPolicy Bypass -File listen.ps1` |
 | [`tools/make_test_vmd.py`](tools/make_test_vmd.py) | 테스트용 10초짜리 VMD 춤 파일 생성 | `python make_test_vmd.py <Warudo>\...\StreamingAssets\MMD\TestDance.vmd` |
@@ -163,8 +183,25 @@ Warudo ──(WebSocket ws://127.0.0.1:19830/)──▶ OBS 오버레이 / 봇 /
 - 배경 로드 직후 카메라 Transform 변경이 연속으로 발생하므로 Transform은 기본으로 제외합니다.
 - 노드 `typeTitle`은 Warudo 내부 표기(`ON_WEBSOCKET_ACTION` 등)로 나옵니다.
 
+## 테스트
+
+```powershell
+pip install -r tests/requirements.txt
+pytest -v
+```
+
+| 파일 | Warudo 필요 | 내용 |
+|---|---|---|
+| `tests/test_samples.py` | 아니오 | `docs/samples/` 의 이벤트·명령 예시가 형식을 지키는지 |
+| `tests/test_live.py` | 예 | 연결·`hello`·`get_state`·`ping`·오류 응답·`seq` 순서·블루프린트 실행 체인 |
+| `tests/test_commands.py` | 예 | 애니메이션(원샷·대기)·`trigger` 왕복·`invoke_flow`·표정·춤·`set`·오류 처리 |
+
+Warudo가 꺼져 있으면 라이브 테스트는 skip 됩니다. 블루프린트 테스트는 [테스트용 블루프린트](docs/INSTALL.md#6-테스트용-블루프린트-선택)가 필요합니다. 씬을 바꾸는 테스트는 끝나면 원래대로 되돌립니다.
+
 ## 테스트 환경
 
-- Warudo 0.15.1 (Steam), Windows 10
-- 실제로 확인한 것: 춤 재생·일시정지·재개·끝·정지, 배경 교체(Classroom/Ruins/None), 캐릭터 추가·모델 로드·삭제, 블루프린트 실행 체인(If Branch 분기 포함)·켜기/끄기, `Send WebSocket Event` 노드, Python·PowerShell 예시, 브라우저 오버레이
+- Warudo 0.15.1 (Steam), Windows 10, Python 3.13
+- 자동 테스트 70개 통과 (오프라인 46 + 라이브 24), 테스트용 블루프린트와 MMD Player가 있는 씬에서 실행
+- 직접 확인한 것: 춤 재생·일시정지·재개·끝·정지, 배경 교체(Classroom/Ruins/None), 캐릭터 추가·모델 로드·삭제, 블루프린트 실행 체인(If Branch 분기 포함)·켜기/끄기, 두 블루프린트 노드, 모든 명령, Python·PowerShell 예시, 브라우저 오버레이
 - Node.js 예시는 이 환경에 Node가 없어 실행해 보지 못했습니다.
+- `dance` 명령은 모션 지정(비동기 로딩 대기)·재생·이동·일시정지·정지까지 확인했습니다. MMD Player가 없는 씬에서는 "찾을 수 없음" 오류 경로만 테스트됩니다.
