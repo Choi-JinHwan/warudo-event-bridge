@@ -1,0 +1,140 @@
+{
+  "type": "blueprint_flow",
+  "timestamp": 1795781132800,
+  "seq": 6,
+  "data": {
+    "blueprint": {
+      "id": "cf37754d-f6e2-497c-843f-a1134f9f1bfe",
+      "name": "Expression Key Bindings",
+      "enabled": true
+    },
+    "node": {
+      "id": "4b7a9f7e-6979-4653-9375-ffc637a319ef",
+      "name": "ON_WEBSOCKET_ACTION",
+      "type": "OnWebSocketActionNode",
+      "typeTitle": "ON_WEBSOCKET_ACTION"
+    },
+    "outputPort": "Exit",
+    "executedNodes": [
+      {
+        "id": "4b7a9f7e-6979-4653-9375-ffc637a319ef",
+        "name": "ON_WEBSOCKET_ACTION",
+        "type": "OnWebSocketActionNode",
+        "typeTitle": "ON_WEBSOCKET_ACTION",
+        "inputs": {
+          "Info": "Send a JSON string like { \"action\": **\"asdf\"**, \"data\": true } to **ws://localhost:19190** to trigger the exit flow.",
+          "Action": "asdf",
+          "DataType": {
+            "label": "Boolean",
+            "value": 1,
+            "description": null,
+            "icon": null
+          }
+        }
+      },
+      {
+        "id": "e3f176ed-35f5-469e-a502-ecc43519a795",
+        "name": "IF_BRANCH",
+        "type": "IfBranchNode",
+        "typeTitle": "IF_BRANCH",
+        "inputs": {
+          "Condition": {
+            "connectedFrom": {
+              "node": {
+                "id": "4b7a9f7e-6979-4653-9375-ffc637a319ef",
+                "name": "ON_WEBSOCKET_ACTION",
+                "type": "OnWebSocketActionNode",
+                "typeTitle": "ON_WEBSOCKET_ACTION"
+              },
+              "port": "BooleanData"
+            },
+            "value": "true"
+          }
+        }
+      },
+      {
+        "id": "bc335406-1836-41c2-b927-dcb5cc1ab973",
+        "name": "PLAY_CHARACTER_IDLE_ANIMATION",
+        "type": "PlayCharacterIdleAnimationNode",
+        "typeTitle": "PLAY_CHARACTER_IDLE_ANIMATION",
+        "inputs": {
+          "Character": {
+            "id": "29399e49-1c26-41bb-b40f-294dc0590f68",
+            "name": "Character 1"
+          },
+          "Animation": {
+            "value": "character-animation://resources/Animations/AGIA/01_Idles/AGIA_Idle_sexy_02_pose",
+            "name": "AGIA_Idle_sexy_02_pose"
+          },
+          "TransitionTime": "1.2",
+          "TransitionEasing": {
+            "label": "OutCubic",
+            "value": 9,
+            "description": null,
+            "icon": null
+          },
+          "RestartIfPlaying": "true",
+          "ResetIfPlaying": "false",
+          "ResetToAnimation": {
+            "value": "character-animation://resources/Animations/AGIA/01_Idles/AGIA_Idle_generic_01",
+            "name": "AGIA_Idle_generic_01"
+          },
+          "ResetRootMotion": "true"
+        }
+      }
+    ],
+    "steps": [
+      {
+        "kind": "flow",
+        "from": {
+          "id": "4b7a9f7e-6979-4653-9375-ffc637a319ef",
+          "name": "ON_WEBSOCKET_ACTION",
+          "type": "OnWebSocketActionNode",
+          "typeTitle": "ON_WEBSOCKET_ACTION"
+        },
+        "fromPort": "Exit",
+        "to": {
+          "id": "e3f176ed-35f5-469e-a502-ecc43519a795",
+          "name": "IF_BRANCH",
+          "type": "IfBranchNode",
+          "typeTitle": "IF_BRANCH"
+        },
+        "toPort": "Enter"
+      },
+      {
+        "kind": "data",
+        "from": {
+          "id": "4b7a9f7e-6979-4653-9375-ffc637a319ef",
+          "name": "ON_WEBSOCKET_ACTION",
+          "type": "OnWebSocketActionNode",
+          "typeTitle": "ON_WEBSOCKET_ACTION"
+        },
+        "fromPort": "BooleanData",
+        "to": {
+          "id": "e3f176ed-35f5-469e-a502-ecc43519a795",
+          "name": "IF_BRANCH",
+          "type": "IfBranchNode",
+          "typeTitle": "IF_BRANCH"
+        },
+        "toPort": "Condition"
+      },
+      {
+        "kind": "flow",
+        "from": {
+          "id": "e3f176ed-35f5-469e-a502-ecc43519a795",
+          "name": "IF_BRANCH",
+          "type": "IfBranchNode",
+          "typeTitle": "IF_BRANCH"
+        },
+        "fromPort": "IfTrue",
+        "to": {
+          "id": "bc335406-1836-41c2-b927-dcb5cc1ab973",
+          "name": "PLAY_CHARACTER_IDLE_ANIMATION",
+          "type": "PlayCharacterIdleAnimationNode",
+          "typeTitle": "PLAY_CHARACTER_IDLE_ANIMATION"
+        },
+        "toPort": "Enter"
+      }
+    ]
+  }
+}

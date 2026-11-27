@@ -1,0 +1,19 @@
+{
+  "type": "environment_loaded",
+  "timestamp": 1795779976440,
+  "seq": 29,
+  "data": {
+    "environment": {
+      "id": "7c36c026-137d-4f36-bb3a-1e7360a5ff2b",
+      "name": "Environment",
+      "type": "EnvironmentAsset",
+      "typeTitle": null,
+      "category": null,
+      "active": true,
+      "source": "environment://data/Environments/Classroom.warudo",
+      "sourceName": "Classroom"
+    },
+    "sourceName": "Classroom",
+    "loadedScene": "Environment"
+  }
+}

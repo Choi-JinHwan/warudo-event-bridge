@@ -1,0 +1,38 @@
+{
+  "type": "character_animation_changed",
+  "timestamp": 1795781132810,
+  "seq": 7,
+  "data": {
+    "id": "29399e49-1c26-41bb-b40f-294dc0590f68",
+    "name": "Character 1",
+    "active": true,
+    "source": "character://data/Characters/Shipilka.warudo",
+    "defaultIdleAnimation": "character-animation://resources/Animations/AGIA/01_Idles/AGIA_Idle_generic_01",
+    "idleAnimationName": "AGIA_Idle_generic_01",
+    "overlappingAnimations": [],
+    "playingAnimations": [
+      {
+        "layer": 0,
+        "clip": "AGIA_Idle_cat_01",
+        "weight": 0.668,
+        "time": 541.702,
+        "normalizedTime": 79.662,
+        "length": 6.8,
+        "speed": 1.0,
+        "isPlaying": true,
+        "isLooping": true
+      },
+      {
+        "layer": 0,
+        "clip": "AGIA_Idle_sexy_02_pose",
+        "weight": 0.332,
+        "time": 0.0,
+        "normalizedTime": 0.0,
+        "length": 6.8,
+        "speed": 1.0,
+        "isPlaying": true,
+        "isLooping": true
+      }
+    ]
+  }
+}

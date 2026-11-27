@@ -1,0 +1,13 @@
+{
+  "type": "asset_removed",
+  "timestamp": 1795780083349,
+  "seq": 80,
+  "data": {
+    "id": "b86dcefa-09f1-4d83-886b-26295493919c",
+    "name": "Character 2",
+    "type": "CharacterAsset",
+    "category": null,
+    "source": "character://data/Characters/Shipilka.warudo",
+    "sourceName": "Shipilka"
+  }
+}

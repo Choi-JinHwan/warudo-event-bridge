@@ -1,0 +1,119 @@
+<!doctype html>
+<!--
+  Warudo Event Bridge - 방송용 오버레이 예시
+  OBS: 소스 추가 > 브라우저 > "로컬 파일" 체크 > 이 파일 선택 (권장 크기 520 x 360)
+  주소 뒤에 ?url=ws://IP:19830/ 를 붙이면 다른 PC의 Warudo에 연결 (Warudo 쪽 "LAN 접속 허용" 필요)
+  ?log=0 을 붙이면 이벤트 로그를 숨김
+-->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Warudo Event Bridge Overlay</title>
+<style>
+  :root {
+    --bg: rgba(18, 18, 28, 0.78);
+    --fg: #f4f4f8;
+    --muted: #a9a9bd;
+    --accent: #ff7ac6;
+    --accent2: #7ad7ff;
+    --ok: #7dffb0;
+  }
+  html, body { margin: 0; background: transparent; color: var(--fg);
+    font-family: "Pretendard", "Noto Sans KR", "Segoe UI", sans-serif; }
+  .card { margin: 12px; padding: 14px 16px; border-radius: 14px; background: var(--bg);
+    box-shadow: 0 6px 24px rgba(0,0,0,.35); max-width: 480px; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #666; flex: none; }
+  .dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .label { font-size: 12px; color: var(--muted); letter-spacing: .04em; }
+  .dance { font-size: 22px; font-weight: 700; margin: 6px 0 8px; min-height: 28px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,.12); overflow: hidden; }
+  .bar > div { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width .45s linear; }
+  .time { font-size: 12px; color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .meta { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin-top: 10px; font-size: 13px; }
+  .meta span:nth-child(odd) { color: var(--muted); }
+  ul { list-style: none; margin: 10px 0 0; padding: 0; font-size: 12px; max-height: 130px; overflow: hidden; }
+  li { padding: 2px 0; border-top: 1px solid rgba(255,255,255,.06); animation: in .3s ease-out;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  li b { color: var(--accent2); font-weight: 600; margin-right: 6px; }
+  @keyframes in { from { opacity: 0; transform: translateY(-4px); } }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="row"><div id="dot" class="dot"></div><div id="status" class="label">연결 중...</div></div>
+  <div id="dance" class="dance">-</div>
+  <div class="bar"><div id="bar"></div></div>
+  <div id="time" class="time">0.0 / 0.0s</div>
+  <div class="meta">
+    <span>캐릭터</span><span id="chars">-</span>
+    <span>배경</span><span id="env">-</span>
+    <span>애니메이션</span><span id="anim">-</span>
+  </div>
+  <ul id="log"></ul>
+</div>
+<script>
+  const params = new URLSearchParams(location.search);
+  const url = params.get("url") || "ws://127.0.0.1:19830/";
+  const showLog = params.get("log") !== "0";
+  const $ = (id) => document.getElementById(id);
+  if (!showLog) $("log").style.display = "none";
+
+  const LABELS = {
+    dance_started: "춤 시작", dance_finished: "춤 끝", dance_stopped: "춤 정지",
+    dance_paused: "일시정지", dance_resumed: "재개", dance_looped: "반복", dance_changed: "춤 변경",
+    character_changed: "캐릭터 교체", character_added: "캐릭터 추가", character_removed: "캐릭터 삭제",
+    environment_changed: "배경 교체", blueprint_flow: "블루프린트", custom: "커스텀",
+  };
+
+  function renderState(s) {
+    if (!s) return;
+    const cur = s.currentDance;
+    const p = (s.mmdPlayers || [])[0];
+    const show = cur || p;
+    $("dance").textContent = cur ? cur.danceName : (p && p.danceName ? `${p.danceName} (대기)` : "춤 없음");
+    $("bar").style.width = show ? `${(show.progress || 0) * 100}%` : "0";
+    $("time").textContent = show ? `${(show.currentTime || 0).toFixed(1)} / ${(show.duration || 0).toFixed(1)}s` : "";
+    $("chars").textContent = (s.characters || []).map((c) => c.name + (c.source ? ` (${c.source.split("/").pop().replace(".warudo", "")})` : "")).join(", ") || "-";
+    $("env").textContent = (s.environments || []).map((e) => e.sourceName || "없음").join(", ") || "-";
+    const c0 = (s.characters || [])[0];
+    const playing = c0 && c0.playingAnimations ? c0.playingAnimations.filter((a) => a.weight > 0.5).map((a) => a.clip) : [];
+    $("anim").textContent = playing.join(", ") || "-";
+  }
+
+  function log(type, text) {
+    if (!showLog || !(type in LABELS)) return;
+    const li = document.createElement("li");
+    li.innerHTML = `<b></b><span></span>`;
+    li.querySelector("b").textContent = LABELS[type];
+    li.querySelector("span").textContent = text;
+    $("log").prepend(li);
+    while ($("log").children.length > 8) $("log").lastChild.remove();
+  }
+
+  function connect() {
+    const ws = new WebSocket(url);
+    ws.onopen = () => { $("dot").classList.add("on"); $("status").textContent = "Warudo 연결됨"; ws.send("get_state"); };
+    ws.onclose = () => { $("dot").classList.remove("on"); $("status").textContent = "연결 끊김 - 재시도 중"; setTimeout(connect, 3000); };
+    ws.onmessage = (ev) => {
+      const msg = JSON.parse(ev.data);
+      const d = msg.data || {};
+      if (msg.type === "hello") return renderState(d.state);
+      if (msg.type === "state") return renderState(d);
+      let text = "";
+      if (msg.type.startsWith("dance_")) text = d.danceName || "";
+      else if (msg.type.startsWith("character_")) text = `${d.name}${d.modelName ? " → " + d.modelName : ""}`;
+      else if (msg.type === "environment_changed") text = `${d.previousSourceName || "없음"} → ${d.sourceName || "없음"}`;
+      else if (msg.type === "blueprint_flow") text = `${d.blueprint.name}: ${(d.executedNodes || []).map((n) => n.typeTitle || n.type).join(" → ")}`;
+      else if (msg.type === "custom") text = `${d.name} ${typeof d.data === "string" ? d.data : JSON.stringify(d.data)}`;
+      log(msg.type, text);
+      if (msg.type.startsWith("dance_") || msg.type.startsWith("character_") || msg.type.startsWith("environment_")) ws.send("get_state");
+    };
+  }
+  connect();
+</script>
+</body>
+</html>

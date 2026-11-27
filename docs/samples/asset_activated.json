@@ -1,0 +1,15 @@
+{
+  "type": "asset_activated",
+  "timestamp": 1795780057161,
+  "seq": 67,
+  "data": {
+    "id": "b86dcefa-09f1-4d83-886b-26295493919c",
+    "name": "Character 2",
+    "type": "CharacterAsset",
+    "typeTitle": null,
+    "category": null,
+    "active": true,
+    "source": "character://data/Characters/Shipilka.warudo",
+    "sourceName": "Shipilka"
+  }
+}

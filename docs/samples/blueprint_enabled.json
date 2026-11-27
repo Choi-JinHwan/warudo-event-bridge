@@ -1,0 +1,29 @@
+{
+  "type": "blueprint_enabled",
+  "timestamp": 1795780032375,
+  "seq": 60,
+  "data": {
+    "id": "cf37754d-f6e2-497c-843f-a1134f9f1bfe",
+    "name": "Expression Key Bindings",
+    "enabled": true,
+    "nodeCount": 4,
+    "nodes": [
+      {
+        "id": "bc335406-1836-41c2-b927-dcb5cc1ab973",
+        "name": "PLAY_CHARACTER_IDLE_ANIMATION",
+        "type": "PlayCharacterIdleAnimationNode"
+      },
+      {
+        "id": "4654c0ae-255a-47aa-9898-67e08405a3cc",
+        "name": "PLAY_CHARACTER_IDLE_ANIMATION",
+        "type": "PlayCharacterIdleAnimationNode"
+      },
+      {
+        "id": "4b7a9f7e-6979-4653-9375-ffc637a319ef",
+        "name": "ON_WEBSOCKET_ACTION",
+        "type": "OnWebSocketActionNode"
+      },
+      "... (1 more)"
+    ]
+  }
+}

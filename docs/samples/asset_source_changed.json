@@ -1,0 +1,17 @@
+{
+  "type": "asset_source_changed",
+  "timestamp": 1795780166322,
+  "seq": 9,
+  "data": {
+    "id": "7c36c026-137d-4f36-bb3a-1e7360a5ff2b",
+    "name": "Environment",
+    "type": "EnvironmentAsset",
+    "typeTitle": "ENVIRONMENT",
+    "category": "CATEGORY_ENVIRONMENTS",
+    "active": true,
+    "source": null,
+    "sourceName": null,
+    "previousSource": "environment://data/Environments/Ruins.warudo",
+    "previousSourceName": "Ruins"
+  }
+}

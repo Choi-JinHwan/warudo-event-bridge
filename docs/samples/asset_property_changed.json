@@ -1,0 +1,18 @@
+{
+  "type": "asset_property_changed",
+  "timestamp": 1795779975796,
+  "seq": 26,
+  "data": {
+    "id": "7c36c026-137d-4f36-bb3a-1e7360a5ff2b",
+    "name": "Environment",
+    "type": "EnvironmentAsset",
+    "typeTitle": null,
+    "category": null,
+    "active": true,
+    "source": "environment://data/Environments/Classroom.warudo",
+    "sourceName": "Classroom",
+    "key": "SourceMeta",
+    "oldValue": null,
+    "newValue": "### \n\n<b>Version: </b>1.0.0\n\n<b>Author: </b>[SbbUtutuya](http://nayutastudio.com/sbbututuya/)\n\n<b>License: </b>[Link](https://unity.com/legal/as-terms)"
+  }
+}

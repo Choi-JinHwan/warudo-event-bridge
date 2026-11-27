@@ -1,0 +1,149 @@
+{
+  "type": "hello",
+  "timestamp": 1795781130816,
+  "data": {
+    "server": "Warudo Event Bridge",
+    "version": 2,
+    "state": {
+      "isDancing": false,
+      "currentDance": null,
+      "scene": "asd",
+      "clients": 0,
+      "mmdPlayers": [
+        {
+          "id": "fe00fe2f-5ace-45cd-8ba3-779798dfa17a",
+          "name": "MMD Player",
+          "active": true,
+          "enabled": true,
+          "isPlaying": false,
+          "danceName": "TestDance",
+          "motionSource": "mmdmotion://data/MMD/TestDance.vmd",
+          "vmdMotionName": "TestModel",
+          "currentTime": 0.0,
+          "currentFrame": 0.0,
+          "totalFrames": 300,
+          "duration": 10.0,
+          "progress": 0.0,
+          "remaining": 10.0,
+          "fps": 30,
+          "loop": false,
+          "volume": 0.5,
+          "manualPlayback": false,
+          "playFaceAnimation": false,
+          "music": {
+            "name": null,
+            "source": null,
+            "offset": 0.0,
+            "usingMusic": false,
+            "musicPlayer": null
+          },
+          "camera": {
+            "name": null,
+            "source": null,
+            "cameraAsset": "Camera 1"
+          },
+          "character": {
+            "id": "29399e49-1c26-41bb-b40f-294dc0590f68",
+            "name": "Character 1"
+          }
+        }
+      ],
+      "characters": [
+        {
+          "id": "29399e49-1c26-41bb-b40f-294dc0590f68",
+          "name": "Character 1",
+          "active": true,
+          "source": "character://data/Characters/Shipilka.warudo",
+          "defaultIdleAnimation": "character-animation://resources/Animations/AGIA/01_Idles/AGIA_Idle_generic_01",
+          "idleAnimationName": "AGIA_Idle_generic_01",
+          "overlappingAnimations": [],
+          "playingAnimations": [
+            {
+              "layer": 0,
+              "clip": "AGIA_Idle_cat_01",
+              "weight": 1.0,
+              "time": 539.697,
+              "normalizedTime": 79.367,
+              "length": 6.8,
+              "speed": 1.0,
+              "isPlaying": true,
+              "isLooping": true
+            }
+          ]
+        }
+      ],
+      "environments": [
+        {
+          "id": "7c36c026-137d-4f36-bb3a-1e7360a5ff2b",
+          "name": "Environment",
+          "type": "EnvironmentAsset",
+          "typeTitle": "ENVIRONMENT",
+          "category": "CATEGORY_ENVIRONMENTS",
+          "active": true,
+          "source": null,
+          "sourceName": null,
+          "loadedScene": null
+        }
+      ],
+      "blueprints": [
+        {
+          "id": "cf37754d-f6e2-497c-843f-a1134f9f1bfe",
+          "name": "Expression Key Bindings",
+          "enabled": true,
+          "nodeCount": 4,
+          "nodes": [
+            {
+              "id": "bc335406-1836-41c2-b927-dcb5cc1ab973",
+              "name": "PLAY_CHARACTER_IDLE_ANIMATION",
+              "type": "PlayCharacterIdleAnimationNode"
+            },
+            {
+              "id": "4654c0ae-255a-47aa-9898-67e08405a3cc",
+              "name": "PLAY_CHARACTER_IDLE_ANIMATION",
+              "type": "PlayCharacterIdleAnimationNode"
+            },
+            {
+              "id": "4b7a9f7e-6979-4653-9375-ffc637a319ef",
+              "name": "ON_WEBSOCKET_ACTION",
+              "type": "OnWebSocketActionNode"
+            },
+            "... (1 more)"
+          ]
+        }
+      ],
+      "assets": [
+        {
+          "id": "c9bf4a68-274e-4c4a-aad8-03d05216a271",
+          "name": "Onboarding Assistant",
+          "type": "OnboardingAssistantAsset",
+          "typeTitle": "ONBOARDING_ASSISTANT",
+          "category": null,
+          "active": true,
+          "source": null,
+          "sourceName": null
+        },
+        {
+          "id": "bc77a8de-5252-4bb9-bbfa-ec65adb66c66",
+          "name": "Camera 1",
+          "type": "CameraAsset",
+          "typeTitle": "CAMERA",
+          "category": "CATEGORY_CINEMATOGRAPHY",
+          "active": true,
+          "source": null,
+          "sourceName": null
+        },
+        {
+          "id": "7c36c026-137d-4f36-bb3a-1e7360a5ff2b",
+          "name": "Environment",
+          "type": "EnvironmentAsset",
+          "typeTitle": "ENVIRONMENT",
+          "category": "CATEGORY_ENVIRONMENTS",
+          "active": true,
+          "source": null,
+          "sourceName": null
+        },
+        "... (4 more)"
+      ]
+    }
+  }
+}

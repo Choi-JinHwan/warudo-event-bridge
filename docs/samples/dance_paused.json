@@ -1,0 +1,42 @@
+{
+  "type": "dance_paused",
+  "timestamp": 1795779705009,
+  "seq": 34,
+  "data": {
+    "id": "fe00fe2f-5ace-45cd-8ba3-779798dfa17a",
+    "name": "MMD Player",
+    "active": true,
+    "enabled": true,
+    "isPlaying": false,
+    "danceName": "TestDance",
+    "motionSource": "mmdmotion://data/MMD/TestDance.vmd",
+    "vmdMotionName": "TestModel",
+    "currentTime": 3.237,
+    "currentFrame": 97.106,
+    "totalFrames": 300,
+    "duration": 10.0,
+    "progress": 0.324,
+    "remaining": 6.763,
+    "fps": 30,
+    "loop": false,
+    "volume": 0.5,
+    "manualPlayback": false,
+    "playFaceAnimation": false,
+    "music": {
+      "name": null,
+      "source": null,
+      "offset": 0.0,
+      "usingMusic": false,
+      "musicPlayer": null
+    },
+    "camera": {
+      "name": null,
+      "source": null,
+      "cameraAsset": "Camera 1"
+    },
+    "character": {
+      "id": "29399e49-1c26-41bb-b40f-294dc0590f68",
+      "name": "Character 1"
+    }
+  }
+}

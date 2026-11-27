@@ -1,0 +1,16 @@
+{
+  "type": "character_added",
+  "timestamp": 1795780045899,
+  "seq": 64,
+  "data": {
+    "id": "b86dcefa-09f1-4d83-886b-26295493919c",
+    "name": "Character 2",
+    "active": false,
+    "source": null,
+    "defaultIdleAnimation": "character-animation://resources/Animations/AGIA/01_Idles/AGIA_Idle_generic_01",
+    "idleAnimationName": "AGIA_Idle_generic_01",
+    "overlappingAnimations": [],
+    "playingAnimations": [],
+    "modelName": null
+  }
+}

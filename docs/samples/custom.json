@@ -1,0 +1,17 @@
+{
+  "type": "custom",
+  "timestamp": 1795780743058,
+  "seq": 47,
+  "data": {
+    "name": "test_event",
+    "data": {
+      "hello": "warudo",
+      "n": 1
+    },
+    "blueprint": {
+      "id": "a06e047e-d48d-440a-8a33-37b8b1db3648",
+      "name": "New Blueprint"
+    },
+    "nodeId": "1904ee3b-6a47-4c02-aad2-2a32f4085235"
+  }
+}
