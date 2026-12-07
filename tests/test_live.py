@@ -148,8 +148,11 @@ def test_custom_event_comes_before_flow(client, warudo_url):
     """노드 실행(custom)은 같은 프레임의 실행 체인 보고(blueprint_flow)보다 먼저 나간다."""
     client.recv()
     _trigger(warudo_url, "ewb_test")
-    client.wait_for(lambda m: m["type"] == "blueprint_flow", timeout=5)
-    order = [m["type"] for m in client.received if m["type"] in ("custom", "blueprint_flow")]
-    if not order:
+    custom = client.wait_for(lambda m: m["type"] == "custom" and m["data"]["name"] == "ewb_test", timeout=5)
+    if custom is None:
         pytest.skip("테스트용 블루프린트 없음")
-    assert order.index("custom") < order.index("blueprint_flow")
+    is_flow = lambda m: m["type"] == "blueprint_flow" and any(n["type"] == "SendEventBridgeEventNode" for n in m["data"]["executedNodes"])         and m["data"]["node"]["type"] == "OnWebSocketActionNode"
+    flow = next((m for m in client.received if is_flow(m)), None) or client.wait_for(is_flow, timeout=5)
+    assert flow is not None
+    # 다른 블루프린트(키 입력 등)의 보고는 무시하고, 이 실행의 custom 과 blueprint_flow 순서만 본다
+    assert client.received.index(custom) < client.received.index(flow)

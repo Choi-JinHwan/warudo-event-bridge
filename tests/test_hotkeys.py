@@ -118,7 +118,7 @@ def test_mmd_keys_full_cycle(client, keys):
         ok_result(press(client, keys, "Ctrl+Shift+F7"), "dance")
         assert client.wait_for(lambda m: m["type"] == "dance_resumed", timeout=5) is not None
 
-        ok_result(press(client, keys, "Ctrl+Shift+F10"), "dance")  # 8.5초로 이동 -> 곧 끝남
+        ok_result(press(client, keys, "Ctrl+Shift+F10"), "dance")  # 8.5초부터 재생 -> 곧 끝남 -> MMD Player 자동 해제
         assert client.wait_for(lambda m: m["type"] == "dance_finished", timeout=6) is not None
 
         ok_result(press(client, keys, "Ctrl+Shift+F7"), "dance")

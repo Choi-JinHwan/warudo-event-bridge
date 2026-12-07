@@ -126,7 +126,7 @@ Warudo ◀── ws://127.0.0.1:19830/ ──▶ OBS 오버레이 / 방송 봇 /
 
 | type | 언제 |
 |---|---|
-| `animation_ended` | `play_animation`(oneshot)으로 재생한 애니메이션이 끝남 |
+| `animation_ended` | `play_animation`(oneshot)으로 재생한 애니메이션이 끝남. 다른 애니메이션에 끊겼으면 `"interrupted": true` |
 | `command_result` | 블루프린트의 **Run Event Bridge Command** 노드가 명령을 실행함 (모든 클라이언트에게) |
 | `key_pressed` | Warudo가 받은 키 입력 (`{"key":"F3","ctrl":true,"shift":true,"combo":"Ctrl+Shift+F3"}`) |
 | `result` | 명령에 대한 응답 (보낸 클라이언트에게만) |
@@ -143,7 +143,7 @@ Warudo ◀── ws://127.0.0.1:19830/ ──▶ OBS 오버레이 / 방송 봇 /
 | `play_animation` | `{"type":"play_animation","animation":"AGIA_Other_wave_hands_01"}` | 원샷 애니메이션 재생. 끝나면 `animation_ended` |
 | | `{"type":"play_animation","animation":"AGIA_Idle_cat_01","mode":"idle"}` | 기본 대기 애니메이션 변경 (씬에 저장됨) |
 | `expression` | `{"type":"expression","name":"Joy"}` / `"action":"exit"` / `"exit_all"` | 표정 켜기/끄기 |
-| `dance` | `{"type":"dance","action":"play","motion":"MyDance"}` | 춤 재생·`pause`·`stop`·`seek`(`time`)·`load` |
+| `dance` | `{"type":"dance","action":"play","motion":"MyDance","enable":true}` | 춤 재생·`pause`·`stop`·`seek`(`time`, `"play":true`면 이동 후 재생)·`load`. `enable`: MMD Player 를 켜고 재생, 춤이 끝나거나 정지되면 자동으로 끔. `release`: `stop` 후 MMD Player 끄기 |
 | `trigger` | `{"type":"trigger","name":"my_trigger","data":{...}}` | **On Event Bridge Message** 노드가 있는 블루프린트 실행 |
 | `invoke_flow` | `{"type":"invoke_flow","blueprint":"BP 이름","node":"노드 id/타입","port":"Exit"}` | 기존 블루프린트의 아무 노드 출력을 직접 실행 |
 | `set` | `{"type":"set","asset":"Environment","key":"Source","value":"Ruins"}` | 아무 에셋 설정값 변경 (편집기에서 바꾸는 것과 같음) |
@@ -185,6 +185,7 @@ Warudo ◀── ws://127.0.0.1:19830/ ──▶ OBS 오버레이 / 방송 봇 /
   - 같은 트리거를 아주 짧은 간격으로 연달아 실행하면 일부가 하나로 합쳐질 수 있습니다.
 - 배경 로드 직후 카메라 Transform 변경이 연속으로 발생하므로 Transform은 기본으로 제외합니다.
 - 노드 `typeTitle`은 Warudo 내부 표기(`ON_WEBSOCKET_ACTION` 등)로 나옵니다.
+- **켜진 MMD Player 는 춤을 재생하지 않을 때도 캐릭터 자세를 춤 프레임에 고정합니다.** 그동안은 대기·원샷 애니메이션, 블루프린트의 애니메이션 노드가 화면에 반영되지 않습니다. `dance` 명령에 `enable` 을 쓰면 춤이 끝나거나 정지될 때 자동으로 꺼집니다.
 
 ## 테스트
 

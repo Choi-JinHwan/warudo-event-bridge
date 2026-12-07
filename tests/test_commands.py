@@ -180,7 +180,7 @@ def test_dance_control(client):
         assert msg["ok"] is False and "MMDPlayerAsset" in msg["error"]
         return
     player = st["mmdPlayers"][0]
-    req = {"type": "dance", "action": "play", "player": player["name"]}
+    req = {"type": "dance", "action": "play", "player": player["name"], "enable": True}
     if not player["motionSource"]:
         motions = client.command({"type": "list_resources", "query": "MMD.Motion"})["data"]
         if not motions:
@@ -199,7 +199,7 @@ def test_dance_control(client):
         assert paused["ok"]
         assert client.wait_for(lambda m: m["type"] == "dance_paused", timeout=5) is not None
     finally:
-        client.command({"type": "dance", "action": "stop", "player": player["name"]})
+        client.command({"type": "dance", "action": "stop", "player": player["name"], "release": True})
     stopped = client.wait_for(lambda m: m["type"] in ("dance_stopped", "dance_finished"), timeout=5)
     assert stopped is not None
 

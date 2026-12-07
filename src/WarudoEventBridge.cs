@@ -116,6 +116,15 @@ public class WarudoEventBridgeAsset : Asset
     private readonly Dictionary<Guid, PlayerSnapshot> prevPlayers = new Dictionary<Guid, PlayerSnapshot>();
     private readonly Dictionary<Guid, string> prevCharacterAnims = new Dictionary<Guid, string>();
 
+    // play_animation(oneshot) 으로 재생 중인 것. 끝까지 재생되면 Warudo 콜백이 animation_ended 를 보내고,
+    // 중간에 다른 애니메이션 때문에 끊기면 콜백이 오지 않으므로 직접 감지해 interrupted=true 로 보낸다.
+    private class RunningOneShot { public string Character; public string Animation; public string Uri; public float Started; }
+    private readonly Dictionary<string, RunningOneShot> runningOneShots = new Dictionary<string, RunningOneShot>();
+
+    // dance 명령의 enable 로 켠 MMD Player. 춤이 끝나거나 정지되면 자동으로 꺼서 캐릭터를 놓아준다.
+    // (켜진 MMD Player 는 재생 중이 아니어도 캐릭터 자세를 춤 프레임에 고정함)
+    private readonly HashSet<Guid> autoReleasePlayers = new HashSet<Guid>();
+
     // 씬 전체 감시용
     private object prevScene;
     private bool sceneSeeded;
@@ -564,6 +573,7 @@ public class WarudoEventBridgeAsset : Asset
                 else if (now.Time < 0.001f) type = "dance_stopped";  // 정지는 시간이 정확히 0으로 돌아감. 시작 직후 일시정지(0.0x초)와 구분
                 else type = "dance_paused";
                 Emit(type, pj);
+                if (type != "dance_paused") ReleaseIfAuto(id);
             }
             else if (prev.Playing && now.Playing)
             {
@@ -576,6 +586,7 @@ public class WarudoEventBridgeAsset : Asset
             else if (prev.Time > 0.001f && now.Time < 0.001f && prev.Motion == now.Motion)
             {
                 Emit("dance_stopped", pj); // 일시정지 상태에서 정지
+                ReleaseIfAuto(id);
             }
             else if (Math.Abs(now.Time - prev.Time) > 0.5f)
             {
@@ -603,6 +614,36 @@ public class WarudoEventBridgeAsset : Asset
                 Emit("character_animation_changed", cj);
             prevCharacterAnims[id] = sig;
         }
+
+        // 원샷이 콜백 없이 사라졌으면(다른 애니메이션에 끊김) animation_ended(interrupted) 로 알림
+        if (runningOneShots.Count == 0) return;
+        var nowTime = UnityEngine.Time.realtimeSinceStartup;
+        var gone = new List<string>();
+        foreach (var kv in runningOneShots)
+        {
+            if (nowTime - kv.Value.Started < 0.3f) continue; // 막 시작한 건 아직 레이어에 안 올라왔을 수 있음
+            var stillPlaying = false;
+            foreach (JObject cj in (JArray)state["characters"])
+            {
+                if (cj.Value<string>("name") != kv.Value.Character) continue;
+                var playing = cj["playingAnimations"] as JArray;
+                if (playing != null) foreach (var a in playing) if (a.Value<string>("clip") == kv.Value.Animation) stillPlaying = true;
+            }
+            if (!stillPlaying) gone.Add(kv.Key);
+        }
+        foreach (var k in gone)
+        {
+            var r = runningOneShots[k];
+            runningOneShots.Remove(k);
+            Emit("animation_ended", new JObject { ["character"] = r.Character, ["animation"] = r.Animation, ["uri"] = r.Uri, ["interrupted"] = true });
+        }
+    }
+
+    private void ReleaseIfAuto(Guid playerId)
+    {
+        if (!autoReleasePlayers.Remove(playerId)) return;
+        var p = Safe(() => Context.OpenedScene.GetAsset(playerId), null);
+        if (p != null) { try { p.SetDataInput("Enabled", false, true); } catch (Exception) { } }
     }
 
     private static string AnimSignature(JObject cj)
@@ -1416,8 +1457,13 @@ public class WarudoEventBridgeAsset : Asset
         var speed = cmd["speed"] != null ? cmd.Value<float>("speed") : 1f;
         var charName = character.Name;
         var animName = FileStem(uri);
+        var key = charName + "|" + animName;
+        runningOneShots[key] = new RunningOneShot { Character = charName, Animation = animName, Uri = uri, Started = UnityEngine.Time.realtimeSinceStartup };
         character.PlayOneShotAnimation(clip, null, weight, speed, false, () =>
-            Emit("animation_ended", new JObject { ["character"] = charName, ["animation"] = animName, ["uri"] = uri }));
+        {
+            if (!runningOneShots.Remove(key)) return; // 이미 끊김으로 보고함
+            Emit("animation_ended", new JObject { ["character"] = charName, ["animation"] = animName, ["uri"] = uri, ["interrupted"] = false });
+        });
         info["length"] = Round(clip.length);
         return info;
     }
@@ -1446,6 +1492,15 @@ public class WarudoEventBridgeAsset : Asset
             throw new ArgumentException("action 은 play / pause / stop / seek / load");
         var time = cmd.Value<float?>("time") ?? 0f;
 
+        // enable: 재생 전에 MMD Player 를 켠다. release: 정지 후 MMD Player 를 꺼서 캐릭터를 놓아준다.
+        // (켜진 MMD Player 는 재생 중이 아니어도 캐릭터 자세를 춤의 현재 프레임에 고정해서 다른 애니메이션이 안 보이게 함)
+        if (cmd.Value<bool?>("enable") == true)
+        {
+            if (!player.Enabled) player.SetDataInput("Enabled", true, true);
+            autoReleasePlayers.Add(player.Id);
+        }
+        var release = cmd.Value<bool?>("release") == true;
+
         var motion = cmd.Value<string>("motion");
         bool changed = false;
         object oldReader = Safe<object>(() => player.UnityVMDPlayer != null ? player.UnityVMDPlayer.VMDReader : null, null);
@@ -1467,8 +1522,14 @@ public class WarudoEventBridgeAsset : Asset
             {
                 case "play": CallOrThrow(player, "Play"); break;
                 case "pause": CallOrThrow(player, "Pause"); break;
-                case "stop": CallOrThrow(player, "Stop"); break;
-                case "seek": CallOrThrow(player, "Seek", time); break;
+                case "stop":
+                    CallOrThrow(player, "Stop");
+                    if (release) { player.SetDataInput("Enabled", false, true); autoReleasePlayers.Remove(player.Id); }
+                    break;
+                case "seek":
+                    CallOrThrow(player, "Seek", time);
+                    if (cmd.Value<bool?>("play") == true) CallOrThrow(player, "Play"); // 이동 후 바로 재생
+                    break;
             }
             return new JObject
             {

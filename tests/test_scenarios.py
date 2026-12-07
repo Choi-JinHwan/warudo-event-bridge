@@ -197,7 +197,7 @@ def test_kit_dance_full_cycle(client, kit):
     if not any(p["name"] == player for p in st["mmdPlayers"]):
         pytest.skip("테스트 MMD Player 없음")
     try:
-        r = client.command({"type": "dance", "player": player, "action": "play", "motion": "EBTestDance"}, timeout=15)
+        r = client.command({"type": "dance", "player": player, "action": "play", "motion": "EBTestDance", "enable": True}, timeout=15)
         assert r["ok"], r.get("error")
         started = client.wait_for(lambda m: m["type"] in ("dance_started", "dance_resumed"), timeout=5)
         assert started is not None and started["data"]["danceName"] == "EBTestDance"
@@ -214,7 +214,7 @@ def test_kit_dance_full_cycle(client, kit):
         client.command({"type": "dance", "player": player, "action": "play"})
         assert client.wait_for(lambda m: m["type"] == "dance_resumed", timeout=5) is not None
     finally:
-        client.command({"type": "dance", "player": player, "action": "stop"})
+        client.command({"type": "dance", "player": player, "action": "stop", "release": True})
     assert client.wait_for(lambda m: m["type"] in ("dance_stopped", "dance_finished"), timeout=5) is not None
     state = client.command({"type": "get_state"})["data"]
     assert state["isDancing"] is False
@@ -226,7 +226,7 @@ def test_state_while_dancing(client, kit):
     if not any(p["name"] == player for p in kit["mmdPlayers"]):
         pytest.skip("테스트 MMD Player 없음")
     try:
-        client.command({"type": "dance", "player": player, "action": "play"}, timeout=15)
+        client.command({"type": "dance", "player": player, "action": "play", "enable": True}, timeout=15)
         time.sleep(1.5)
         st = client.command({"type": "get_state"})["data"]
         assert st["isDancing"] is True
@@ -234,4 +234,4 @@ def test_state_while_dancing(client, kit):
         assert cur["danceName"] == "EBTestDance" and 0 < cur["progress"] < 1
         assert cur["character"] is not None
     finally:
-        client.command({"type": "dance", "player": player, "action": "stop"})
+        client.command({"type": "dance", "player": player, "action": "stop", "release": True})

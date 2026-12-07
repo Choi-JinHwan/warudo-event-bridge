@@ -59,7 +59,7 @@ public class EventBridgeTestKitAsset : Asset
 | Ctrl+Shift+F7 | MMD 재생 |
 | Ctrl+Shift+F8 | MMD 일시정지 |
 | Ctrl+Shift+F9 | MMD 정지 |
-| Ctrl+Shift+F10 | MMD 끝 근처로 이동 |
+| Ctrl+Shift+F10 | MMD 끝 근처(8.5초)부터 재생 → 끝나면 자동 해제 |
 | Ctrl+Shift+F11 | 트리거: Branch yes |
 | Ctrl+Shift+F12 | 트리거: Echo |
 | Ctrl+Alt+F11 | 트리거: Toast |
@@ -290,10 +290,10 @@ public class EventBridgeTestKitAsset : Asset
             new object[] { "F4", "대기: 화남", "{\"type\":\"play_animation\",\"animation\":\"AGIA_Idle_angry_01_hands_on_waist\",\"mode\":\"idle\"}" },
             new object[] { "F5", "대기: 원래대로", "{\"type\":\"play_animation\",\"animation\":\"" + originalIdle + "\",\"mode\":\"idle\"}" },
             new object[] { "F6", "표정 토글", null },
-            new object[] { "F7", "MMD: 재생", "{\"type\":\"dance\",\"player\":\"" + MMD + "\",\"action\":\"play\"}" },
+            new object[] { "F7", "MMD: 재생", "{\"type\":\"dance\",\"player\":\"" + MMD + "\",\"action\":\"play\",\"enable\":true}" },
             new object[] { "F8", "MMD: 일시정지", "{\"type\":\"dance\",\"player\":\"" + MMD + "\",\"action\":\"pause\"}" },
-            new object[] { "F9", "MMD: 정지", "{\"type\":\"dance\",\"player\":\"" + MMD + "\",\"action\":\"stop\"}" },
-            new object[] { "F10", "MMD: 끝 근처로 이동 (8.5초)", "{\"type\":\"dance\",\"player\":\"" + MMD + "\",\"action\":\"seek\",\"time\":8.5}" },
+            new object[] { "F9", "MMD: 정지", "{\"type\":\"dance\",\"player\":\"" + MMD + "\",\"action\":\"stop\",\"release\":true}" },
+            new object[] { "F10", "MMD: 끝 근처(8.5초)부터 재생", "{\"type\":\"dance\",\"player\":\"" + MMD + "\",\"action\":\"seek\",\"time\":8.5,\"play\":true,\"enable\":true}" },
             new object[] { "F11", "트리거: Branch yes", "{\"type\":\"trigger\",\"name\":\"eb_branch\",\"data\":\"yes\"}" },
             new object[] { "F12", "트리거: Echo", "{\"type\":\"trigger\",\"name\":\"eb_echo\",\"data\":{\"from\":\"hotkey\"}}" },
             new object[] { "F11", "트리거: Toast", "{\"type\":\"trigger\",\"name\":\"eb_toast\",\"data\":\"단축키 Ctrl+Alt+F11 토스트\"}", true },
@@ -339,6 +339,8 @@ public class EventBridgeTestKitAsset : Asset
         try { player.Name = Prefix + "MMD Player"; } catch (Exception) { }
         player.SetDataInput("Character", ch, true);
         player.SetDataInput("MotionVMDSource", "mmdmotion://data/MMD/" + DanceFile, true);
+        // 켜 두면 재생 중이 아니어도 캐릭터 자세를 춤 첫 프레임에 고정해서 다른 애니메이션이 안 보인다. 춤 단축키가 켜고 끈다.
+        player.SetDataInput("Enabled", false, true);
         made.Add(player.Name);
 
         SetStatus("✅ 만들었음 (" + made.Count + "개, 캐릭터: " + ch.Name + ")\n\n- " + string.Join("\n- ", made.ToArray())

@@ -135,7 +135,7 @@ powershell -ExecutionPolicy Bypass -File .\examples\powershell\listen.ps1
 | Command Error | `trigger eb_cmd_error` | `command_result` ok=false → `custom eb_cmd_failed` | Run Event Bridge Command 실패 경로 |
 | Fanout | `trigger eb_multi` | `custom eb_multi_a` + `eb_multi_b` (`fired: 2`) | 같은 이름을 받는 노드 여러 개 |
 | Disabled | `trigger eb_disabled` | 없음 (`fired: 0`) | 꺼진 블루프린트는 실행 안 됨 |
-| (에셋) `[EB Test] MMD Player` | `dance` 명령 | `dance_*` 이벤트 | 10초짜리 테스트 춤 `EBTestDance.vmd` |
+| (에셋) `[EB Test] MMD Player` | `dance` 명령 (`enable: true`) | `dance_*` 이벤트 | 10초짜리 테스트 춤 `EBTestDance.vmd`. 평소에는 꺼져 있고 춤 단축키가 켜고 끔 |
 
 ### 단축키 (Warudo 실행 중이면 어느 창에서든)
 
@@ -144,7 +144,7 @@ powershell -ExecutionPolicy Bypass -File .\examples\powershell\listen.ps1
 | Ctrl+Shift+F1 / F2 | 원샷 애니메이션: 손 흔들기 / 인사 |
 | Ctrl+Shift+F3 / F4 / F5 | 대기 애니메이션: 고양이 / 화남 / 원래대로 |
 | Ctrl+Shift+F6 | 표정 토글 |
-| Ctrl+Shift+F7 / F8 / F9 / F10 | MMD 재생 / 일시정지 / 정지 / 끝 근처로 이동 |
+| Ctrl+Shift+F7 / F8 / F9 / F10 | MMD 재생 / 일시정지 / 정지 / 끝 근처(8.5초)부터 재생 |
 | Ctrl+Shift+F11 / F12 | 트리거: Branch yes / Echo |
 | Ctrl+Alt+F11 / F12 | 트리거: Toast / Delay 1s |
 
@@ -189,5 +189,6 @@ pytest -v
 | 🔴 서버 시작 실패 | 다른 프로그램이 19830 포트 사용 중 → `포트` 변경 |
 | 다른 PC에서 접속 안 됨 | `LAN 접속 허용` 켜기, Windows 방화벽에서 포트 허용 |
 | 명령이 `외부 명령이 꺼져 있음` 오류 | 에셋 설정 `외부 명령 허용` 켜기 |
+| 애니메이션이 화면에 전혀 반영되지 않음 (Warudo 내부에서는 재생 중) | 켜진 **MMD Player** 가 캐릭터 자세를 고정하고 있는지 확인. MMD Player 를 끄거나 Ctrl+Shift+F9(정지)를 누름. 테스트 키트의 MMD Player 는 꺼진 상태로 만들어지고, 춤이 끝나면 자동으로 꺼짐 |
 | 단축키가 안 먹힘 | `key_pressed` 이벤트가 오는지 확인. 오면 키는 정상이고, 같은 키를 쓰는 다른 블루프린트가 동작을 덮어쓰는지 확인 |
 | 블루프린트를 아주 빠르게 연달아 실행하면 `blueprint_flow` 가 일부 빠짐 | Warudo 가 실행 기록을 약 1초 간격으로만 갱신하기 때문 (알려진 한계) |
