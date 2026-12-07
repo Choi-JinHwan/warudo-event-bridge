@@ -127,6 +127,8 @@ Warudo ◀── ws://127.0.0.1:19830/ ──▶ OBS 오버레이 / 방송 봇 /
 | type | 언제 |
 |---|---|
 | `animation_ended` | `play_animation`(oneshot)으로 재생한 애니메이션이 끝남 |
+| `command_result` | 블루프린트의 **Run Event Bridge Command** 노드가 명령을 실행함 (모든 클라이언트에게) |
+| `key_pressed` | Warudo가 받은 키 입력 (`{"key":"F3","ctrl":true,"shift":true,"combo":"Ctrl+Shift+F3"}`) |
 | `result` | 명령에 대한 응답 (보낸 클라이언트에게만) |
 
 ## 명령 (클라이언트 → Warudo)
@@ -160,6 +162,7 @@ Warudo ◀── ws://127.0.0.1:19830/ ──▶ OBS 오버레이 / 방송 봇 /
 | 노드 | 방향 | 설명 |
 |---|---|---|
 | **Send WebSocket Event** | 블루프린트 → 클라이언트 | 실행되면 `{"type":"custom","data":{"name":이벤트 이름,"data":데이터}}` 전송. 데이터가 JSON이면 객체로 |
+| **Run Event Bridge Command** | 블루프린트 → Warudo | 클라이언트 명령과 같은 JSON(`play_animation`, `dance`, `trigger` …)을 블루프린트에서 실행. 출력: `성공`, `오류`, `결과`, 흐름 `Exit` / `실패 시`. 단축키 → 이 노드로 무엇이든 실행 가능 |
 | **On Event Bridge Message** | 클라이언트 → 블루프린트 | `trigger` 명령을 받으면 실행. 출력: `받은 이름`, `데이터` |
 
 ## 예시
@@ -195,6 +198,7 @@ pytest -v
 | `tests/test_samples.py` | 아니오 | `docs/samples/` 의 이벤트·명령 예시가 형식을 지키는지 |
 | `tests/test_live.py` | 예 | 연결·`hello`·`get_state`·`ping`·오류 응답·`seq` 순서·블루프린트 실행 체인 |
 | `tests/test_commands.py` | 예 | 애니메이션(원샷·대기)·`trigger` 왕복·`invoke_flow`·표정·춤·`set`·오류 처리 |
+| `tests/test_hotkeys.py` | 예 + 테스트 키트 | 단축키 블루프린트 14개: 원샷·대기 애니메이션, 표정, MMD 재생/일시정지/이동/정지, 블루프린트 트리거, 명령 실패 경로 |
 | `tests/test_scenarios.py` | 예 + 테스트 키트 | 데이터 왕복(객체·유니코드·배열·빈 값)·원샷/지연 비동기 흐름·데이터로 대기 애니메이션 변경·분기(4가지)·리스너 여러 개·꺼진 블루프린트·표정·토스트·춤 전체 주기 |
 
 Warudo가 꺼져 있으면 라이브 테스트는 skip 됩니다. 블루프린트 테스트는 **[테스트 키트](docs/INSTALL.md#6-테스트-키트-선택)**(`src/EventBridgeTestKit.cs`)로 버튼 한 번에 준비할 수 있습니다. 씬을 바꾸는 테스트는 끝나면 원래대로 되돌립니다.
@@ -202,8 +206,8 @@ Warudo가 꺼져 있으면 라이브 테스트는 skip 됩니다. 블루프린�
 ## 테스트 환경
 
 - Warudo 0.15.1 (Steam), Windows 10, Python 3.13
-- 자동 테스트 89개 통과 (오프라인 46 + 라이브 43), 테스트 키트를 만든 씬에서 skip 없이 실행
-- 테스트 키트의 Hotkey(Ctrl+Shift+F9) 블루프린트는 자동 테스트가 없고 직접 눌러서 확인해야 합니다
+- 자동 테스트 100개 (오프라인 46 + 라이브 54), 테스트 키트를 만든 씬에서 실행
+- 테스트 키트 단축키(Ctrl+Shift+F1~F12 등)는 실제 키 입력으로도 확인했습니다 (`key_pressed` → 블루프린트 → 명령 실행)
 - 직접 확인한 것: 춤 재생·일시정지·재개·끝·정지, 배경 교체(Classroom/Ruins/None), 캐릭터 추가·모델 로드·삭제, 블루프린트 실행 체인(If Branch 분기 포함)·켜기/끄기, 두 블루프린트 노드, 모든 명령, Python·PowerShell 예시, 브라우저 오버레이
 - Node.js 예시는 이 환경에 Node가 없어 실행해 보지 못했습니다.
 - `dance` 명령은 모션 지정(비동기 로딩 대기)·재생·이동·일시정지·정지까지 확인했습니다. MMD Player가 없는 씬에서는 "찾을 수 없음" 오류 경로만 테스트됩니다.

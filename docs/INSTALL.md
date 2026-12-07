@@ -131,10 +131,28 @@ powershell -ExecutionPolicy Bypass -File .\examples\powershell\listen.ps1
 | Delay | `trigger eb_delay` | 1초 뒤 `custom eb_delay_done` | 지연 실행 |
 | Expression | `trigger eb_expr` + 표정 이름 | 표정 토글 → `custom eb_expr_done` | 표정 |
 | Toast | `trigger eb_toast` + 문구 | Warudo 화면 알림 → `custom eb_toast_done` | 화면 알림 |
-| Hotkey | **Ctrl+Shift+F9** (Warudo 창에서) | `custom eb_hotkey` | 키 입력 트리거 |
+| Hotkey | **Ctrl+Alt+F9** | `custom eb_hotkey` | 키 입력 트리거 |
+| Command Error | `trigger eb_cmd_error` | `command_result` ok=false → `custom eb_cmd_failed` | Run Event Bridge Command 실패 경로 |
 | Fanout | `trigger eb_multi` | `custom eb_multi_a` + `eb_multi_b` (`fired: 2`) | 같은 이름을 받는 노드 여러 개 |
 | Disabled | `trigger eb_disabled` | 없음 (`fired: 0`) | 꺼진 블루프린트는 실행 안 됨 |
 | (에셋) `[EB Test] MMD Player` | `dance` 명령 | `dance_*` 이벤트 | 10초짜리 테스트 춤 `EBTestDance.vmd` |
+
+### 단축키 (Warudo 실행 중이면 어느 창에서든)
+
+| 키 | 동작 |
+|---|---|
+| Ctrl+Shift+F1 / F2 | 원샷 애니메이션: 손 흔들기 / 인사 |
+| Ctrl+Shift+F3 / F4 / F5 | 대기 애니메이션: 고양이 / 화남 / 원래대로 |
+| Ctrl+Shift+F6 | 표정 토글 |
+| Ctrl+Shift+F7 / F8 / F9 / F10 | MMD 재생 / 일시정지 / 정지 / 끝 근처로 이동 |
+| Ctrl+Shift+F11 / F12 | 트리거: Branch yes / Echo |
+| Ctrl+Alt+F11 / F12 | 트리거: Toast / Delay 1s |
+
+- 성공하면 Warudo 화면에 토스트 알림, 실패하면 빨간 오류 토스트가 뜹니다.
+- 각 단축키는 `키 → Run Event Bridge Command → 토스트` 블루프린트라서, 클라이언트로 같은 명령을 보낸 것과 똑같이 동작합니다.
+- **숫자 키를 쓰지 않는 이유**: Warudo 기본 `Expression Key Bindings` 블루프린트가 숫자 1, 2를 수정 키(Ctrl/Shift)와 상관없이 받아서, Ctrl+Shift+1을 눌러도 그쪽이 같이 실행되며 테스트 동작을 덮어씁니다.
+- 노트북은 F키에 **Fn**이 필요할 수 있습니다.
+- 키가 들어오는지는 `key_pressed` 이벤트로 확인할 수 있습니다 (`examples/powershell/listen.ps1`).
 
 직접 눌러 보려면:
 
@@ -154,6 +172,7 @@ pytest -v
 - `tests/test_samples.py`: Warudo 없이 실행. `docs/samples/` 예시가 형식을 지키는지 검사
 - `tests/test_live.py`, `tests/test_commands.py`: Warudo + 에셋이 켜져 있어야 실행 (꺼져 있으면 skip)
 - `tests/test_scenarios.py`: 테스트 키트의 블루프린트를 하나씩 실행 (테스트 세트가 없으면 skip)
+- `tests/test_hotkeys.py`: 단축키 블루프린트를 키 노드부터 실행 (실제 키 입력과 같은 흐름)
   - 씬을 바꾸는 테스트(대기 애니메이션 등)는 끝나면 원래대로 되돌립니다
   - 원샷 애니메이션 테스트는 캐릭터가 손 흔드는 동작을 한 번 합니다
 
@@ -170,4 +189,5 @@ pytest -v
 | 🔴 서버 시작 실패 | 다른 프로그램이 19830 포트 사용 중 → `포트` 변경 |
 | 다른 PC에서 접속 안 됨 | `LAN 접속 허용` 켜기, Windows 방화벽에서 포트 허용 |
 | 명령이 `외부 명령이 꺼져 있음` 오류 | 에셋 설정 `외부 명령 허용` 켜기 |
+| 단축키가 안 먹힘 | `key_pressed` 이벤트가 오는지 확인. 오면 키는 정상이고, 같은 키를 쓰는 다른 블루프린트가 동작을 덮어쓰는지 확인 |
 | 블루프린트를 아주 빠르게 연달아 실행하면 `blueprint_flow` 가 일부 빠짐 | Warudo 가 실행 기록을 약 1초 간격으로만 갱신하기 때문 (알려진 한계) |

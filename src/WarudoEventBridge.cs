@@ -653,6 +653,16 @@ public class WarudoEventBridgeAsset : Asset
             {
                 Emit("environment_unloaded", new JObject());
             })));
+            // Warudo 가 받은 키 입력 (단축키 블루프린트의 On Keystroke Pressed 와 같은 신호)
+            eventBusHandles.Add(new KeyValuePair<System.Type, Guid>(typeof(KeystrokePressedEvent), Context.EventBus.Subscribe<KeystrokePressedEvent>(e =>
+            {
+                Emit("key_pressed", new JObject
+                {
+                    ["key"] = e.Keystroke.ToString(),
+                    ["ctrl"] = e.Ctrl, ["shift"] = e.Shift, ["alt"] = e.Alt, ["meta"] = e.Meta,
+                    ["combo"] = (e.Ctrl ? "Ctrl+" : "") + (e.Shift ? "Shift+" : "") + (e.Alt ? "Alt+" : "") + (e.Meta ? "Win+" : "") + e.Keystroke,
+                });
+            })));
         }
         catch (Exception ex) { Debug.LogWarning("[WarudoEventBridge] EventBus subscribe failed: " + ex.Message); }
     }
@@ -1213,8 +1223,56 @@ public class WarudoEventBridgeAsset : Asset
         {
             if (error == null) { result["ok"] = true; result["data"] = data; }
             else { result["ok"] = false; result["error"] = error; }
-            session.Reply(result.ToString(Formatting.None));
+            if (session != null) session.Reply(result.ToString(Formatting.None));
+            else Emit("command_result", result); // 블루프린트에서 실행한 명령은 결과를 모두에게 알림
         };
+    }
+
+    // 블루프린트의 "Run Event Bridge Command" 노드에서 호출. 클라이언트가 보내는 명령과 같은 형식.
+    // 결과는 노드 출력으로 돌려주고, 연결된 클라이언트에는 command_result 이벤트로 알린다.
+    public static JObject RunLocalCommand(string json, Warudo.Core.Graphs.Node from)
+    {
+        var self = current;
+        var result = new JObject { ["type"] = "command_result" };
+        if (self == null) { result["ok"] = false; result["error"] = "Warudo Event Bridge 에셋이 씬에 없음"; return result; }
+
+        JObject cmd;
+        var text = (json ?? "").Trim();
+        try { cmd = text.StartsWith("{") ? JObject.Parse(text) : new JObject { ["type"] = text }; }
+        catch (Exception e) { result["ok"] = false; result["error"] = "invalid JSON: " + e.Message; self.Emit("command_result", result); return result; }
+
+        var type = cmd.Value<string>("type") ?? "";
+        result["command"] = type;
+        result["request"] = cmd.DeepClone();
+        var g = from != null ? Safe(() => from.Graph, null) : null;
+        result["source"] = new JObject
+        {
+            ["blueprint"] = g != null ? g.Name : null,
+            ["nodeId"] = from != null ? from.Id.ToString() : null,
+        };
+
+        // 클라이언트 명령(trigger 등) 처리 도중 블루프린트가 이 노드를 실행할 수 있으므로, 처리 중이던 상태를 보존한다
+        var savedSession = self.currentSession; var savedResult = self.currentResult; var savedDeferred = self.currentDeferred;
+        self.currentSession = null; self.currentResult = result; self.currentDeferred = false;
+        try
+        {
+            var data = self.ExecuteCommand(type, cmd);
+            if (self.currentDeferred) { result["pending"] = true; return result; } // 나중에 command_result 로 알림
+            result["ok"] = true;
+            result["data"] = data;
+        }
+        catch (Exception e)
+        {
+            var inner = e is TargetInvocationException && e.InnerException != null ? e.InnerException : e;
+            result["ok"] = false;
+            result["error"] = inner.Message;
+        }
+        finally
+        {
+            self.currentSession = savedSession; self.currentResult = savedResult; self.currentDeferred = savedDeferred;
+        }
+        self.Emit("command_result", result);
+        return result;
     }
 
     private void ProcessCommands(JObject state)
@@ -1339,10 +1397,15 @@ public class WarudoEventBridgeAsset : Asset
         if (mode == "idle")
         {
             // 편집기에서 캐릭터의 기본 대기 애니메이션을 바꾸는 것과 같다 (씬에 저장됨).
-            // 블루프린트 등으로 다른 대기 애니메이션이 재생 중이면 설정값이 같아도 다시 적용되도록 한 번 비웠다가 설정한다.
+            // 설정값이 이미 같으면(블루프린트 등으로 다른 대기 애니메이션이 재생 중인 경우) Warudo 의 대기 애니메이션
+            // 재시작 함수(StartAnimation)를 직접 호출해 다시 적용한다. (빈 값으로 바꿨다 되돌리면 Warudo 가 빈 URI 오류를 낸다)
             if (character.DefaultIdleAnimation == uri)
-                character.SetDataInput("DefaultIdleAnimation", "", false);
-            character.SetDataInput("DefaultIdleAnimation", uri, true);
+            {
+                var m = typeof(CharacterAsset).GetMethod("StartAnimation", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance, null, new[] { typeof(bool) }, null);
+                if (m != null) m.Invoke(character, new object[] { false });
+                info["reapplied"] = true;
+            }
+            else character.SetDataInput("DefaultIdleAnimation", uri, true);
             return info;
         }
         if (mode != "oneshot") throw new ArgumentException("mode 는 idle 또는 oneshot");
@@ -1730,4 +1793,49 @@ public class OnEventBridgeMessageNode : Warudo.Core.Graphs.Node
         receivedData = data ?? "";
         InvokeFlow(nameof(Exit), false);
     }
+}
+
+// ---------------- 블루프린트 노드: Event Bridge 명령 실행 ----------------
+// 클라이언트가 보내는 명령(play_animation, dance, trigger, set ...)을 블루프린트에서 바로 실행한다.
+// 예: 단축키 -> Run Event Bridge Command {"type":"dance","action":"play"}
+[NodeType(Id = "c9d2e4f6-1a3b-4c5d-8e7f-0a1b2c3d4e5f", Title = "Run Event Bridge Command", Category = "Event Bridge")]
+public class RunEventBridgeCommandNode : Warudo.Core.Graphs.Node
+{
+    [DataInput]
+    [Label("명령 (JSON)")]
+    [Description("예: {\"type\":\"play_animation\",\"animation\":\"AGIA_Other_wave_hands_01\"}")]
+    public string Command = "{\"type\":\"play_animation\",\"animation\":\"AGIA_Other_wave_hands_01\"}";
+
+    [DataOutput]
+    [Label("성공")]
+    public bool Ok() { return lastOk; }
+
+    [DataOutput]
+    [Label("오류")]
+    public string Error() { return lastError; }
+
+    [DataOutput]
+    [Label("결과 (JSON)")]
+    public string Result() { return lastResult; }
+
+    [FlowInput]
+    public Warudo.Core.Graphs.Continuation Enter()
+    {
+        var r = WarudoEventBridgeAsset.RunLocalCommand(Command, this);
+        lastOk = r.Value<bool?>("ok") ?? r.Value<bool?>("pending") ?? false;
+        lastError = r.Value<string>("error") ?? "";
+        lastResult = r["data"] != null ? r["data"].ToString(Newtonsoft.Json.Formatting.None) : "";
+        return lastOk ? Exit : OnError;
+    }
+
+    [FlowOutput]
+    public Warudo.Core.Graphs.Continuation Exit;
+
+    [FlowOutput]
+    [Label("실패 시")]
+    public Warudo.Core.Graphs.Continuation OnError;
+
+    private bool lastOk;
+    private string lastError = "";
+    private string lastResult = "";
 }

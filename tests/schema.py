@@ -1,7 +1,7 @@
 """메시지 형식 검증 헬퍼 (외부 의존성 없음). 샘플 테스트와 라이브 테스트가 같이 쓴다."""
 
 ENVELOPE_TYPES = {
-    "hello", "state", "pong", "error", "result", "custom", "scene_changed", "animation_ended",
+    "hello", "state", "pong", "error", "result", "command_result", "key_pressed", "custom", "scene_changed", "animation_ended",
     "dance_started", "dance_stopped", "dance_paused", "dance_resumed", "dance_finished",
     "dance_looped", "dance_changed", "dance_seeked", "player_added", "player_removed",
     "character_added", "character_removed", "character_changed", "character_animation_changed",
@@ -72,6 +72,12 @@ def check_message(msg):
     assert "data" in msg, f"{t}: data 없음"
     d = msg["data"]
 
+    if t == "command_result":
+        check_fields(d, {"command": str, "source": dict}, "command_result.data")
+        assert isinstance(d.get("ok"), bool) or d.get("pending") is True, "command_result: ok 또는 pending 필요"
+        if d.get("ok") is False:
+            assert isinstance(d.get("error"), str) and d["error"]
+        return t
     if t == "animation_ended":
         check_fields(d, {"character": str, "animation": str, "uri": str}, "animation_ended.data")
         return t

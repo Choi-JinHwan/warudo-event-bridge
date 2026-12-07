@@ -14,7 +14,7 @@
 //   Delay       : trigger eb_delay                     -> 1초 뒤 custom eb_delay_done
 //   Expression  : trigger eb_expr (data=표정 이름)       -> 표정 토글 -> custom eb_expr_done
 //   Toast       : trigger eb_toast (data=문구)           -> Warudo 화면에 토스트 -> custom eb_toast_done
-//   Hotkey      : Ctrl+Shift+F9 키                      -> custom eb_hotkey
+//   Hotkey      : Ctrl+Alt+F9 키                      -> custom eb_hotkey
 //   Fanout      : trigger eb_multi                     -> 노드 2개가 동시에: custom eb_multi_a, eb_multi_b
 //   Disabled    : trigger eb_disabled                  -> (블루프린트가 꺼져 있어 아무 일도 없음, fired=0)
 // 에셋: [EB Test] MMD Player (캐릭터 1 + 10초짜리 테스트 춤 EBTestDance.vmd)
@@ -39,10 +39,32 @@ public class EventBridgeTestKitAsset : Asset
 {
     public const string Prefix = "[EB Test] ";
     public const string Group = "Event Bridge Test";
+    public const string KeyGroup = "Event Bridge Test Keys";
     public const string DanceFile = "EBTestDance.vmd";
 
     [Markdown]
-    public string Status = "\"테스트 세트 만들기\"를 누르면 테스트용 블루프린트 11개와 MMD Player 를 만듭니다.";
+    public string Status = "\"테스트 세트 만들기\"를 누르면 테스트용 블루프린트 12개, 단축키 블루프린트 14개, MMD Player 를 만듭니다.";
+
+    [Markdown]
+    public string Keys = @"**단축키 (Warudo 실행 중 어디서나)** · 숫자 키는 기존 블루프린트(Expression Key Bindings)와 겹쳐서 F키 사용
+
+| 키 | 동작 |
+|---|---|
+| Ctrl+Shift+F1 | 애니: 손 흔들기 (원샷) |
+| Ctrl+Shift+F2 | 애니: 인사 (원샷) |
+| Ctrl+Shift+F3 | 대기: 고양이 |
+| Ctrl+Shift+F4 | 대기: 화남 |
+| Ctrl+Shift+F5 | 대기: 원래대로 |
+| Ctrl+Shift+F6 | 표정 토글 |
+| Ctrl+Shift+F7 | MMD 재생 |
+| Ctrl+Shift+F8 | MMD 일시정지 |
+| Ctrl+Shift+F9 | MMD 정지 |
+| Ctrl+Shift+F10 | MMD 끝 근처로 이동 |
+| Ctrl+Shift+F11 | 트리거: Branch yes |
+| Ctrl+Shift+F12 | 트리거: Echo |
+| Ctrl+Alt+F11 | 트리거: Toast |
+| Ctrl+Alt+F12 | 트리거: Delay 1s |
+| Ctrl+Alt+F9 | custom eb_hotkey |";
 
     [DataInput]
     [Label("테스트 캐릭터")]
@@ -215,9 +237,9 @@ public class EventBridgeTestKitAsset : Asset
         }
         // Hotkey: Ctrl+Shift+F9
         {
-            var g = NewGraph("Hotkey Ctrl+Shift+F9");
-            var k = Add<OnKeystrokePressedNode>(g, 0, 0, "Keystroke", "F9", "RequireCtrl", true, "RequireShift", true);
-            var s = Send(g, 400, 0, "eb_hotkey", "ctrl+shift+F9");
+            var g = NewGraph("Hotkey Ctrl+Alt+F9");
+            var k = Add<OnKeystrokePressedNode>(g, 0, 0, "Keystroke", "F9", "RequireCtrl", true, "RequireAlt", true);
+            var s = Send(g, 400, 0, "eb_hotkey", "ctrl+alt+F9");
             Flow(g, k, "Exit", s, problems);
             made.Add(g.Name);
         }
@@ -242,6 +264,73 @@ public class EventBridgeTestKitAsset : Asset
             made.Add(g.Name);
         }
 
+        // Command Error: Run Event Bridge Command 실패 경로
+        {
+            var g = NewGraph("Command Error (OnError path)");
+            var msg = Msg(g, 0, 0, "eb_cmd_error");
+            var run = Add<RunEventBridgeCommandNode>(g, 400, 0, "Command", "{\"type\":\"dance\",\"player\":\"___no_player___\",\"action\":\"play\"}");
+            var ok = Send(g, 800, 0, "eb_cmd_ok", "unexpected");
+            var fail = Send(g, 800, 300, "eb_cmd_failed", "");
+            Flow(g, msg, "Exit", run, problems);
+            Flow(g, run, "Exit", ok, problems);
+            Flow(g, run, "OnError", fail, problems);
+            Data(g, run, "Error", fail, "Data", problems);
+            made.Add(g.Name);
+        }
+
+        // 단축키 (Ctrl+Shift+...): 일반 애니메이션 -> 대기 애니메이션 -> 표정 -> MMD 춤 -> 블루프린트 트리거
+        var originalIdle = string.IsNullOrEmpty(ch.DefaultIdleAnimation)
+            ? "character-animation://resources/Animations/AGIA/01_Idles/AGIA_Idle_generic_01" : ch.DefaultIdleAnimation;
+        const string MMD = "[EB Test] MMD Player";
+        var keyList = new List<object[]>
+        {
+            new object[] { "F1", "애니: 손 흔들기 (원샷)", "{\"type\":\"play_animation\",\"animation\":\"AGIA_Other_wave_hands_01\",\"mode\":\"oneshot\"}" },
+            new object[] { "F2", "애니: 인사 (원샷)", "{\"type\":\"play_animation\",\"animation\":\"KA_Idle44_GreetingBow\",\"mode\":\"oneshot\"}" },
+            new object[] { "F3", "대기: 고양이", "{\"type\":\"play_animation\",\"animation\":\"AGIA_Idle_cat_01\",\"mode\":\"idle\"}" },
+            new object[] { "F4", "대기: 화남", "{\"type\":\"play_animation\",\"animation\":\"AGIA_Idle_angry_01_hands_on_waist\",\"mode\":\"idle\"}" },
+            new object[] { "F5", "대기: 원래대로", "{\"type\":\"play_animation\",\"animation\":\"" + originalIdle + "\",\"mode\":\"idle\"}" },
+            new object[] { "F6", "표정 토글", null },
+            new object[] { "F7", "MMD: 재생", "{\"type\":\"dance\",\"player\":\"" + MMD + "\",\"action\":\"play\"}" },
+            new object[] { "F8", "MMD: 일시정지", "{\"type\":\"dance\",\"player\":\"" + MMD + "\",\"action\":\"pause\"}" },
+            new object[] { "F9", "MMD: 정지", "{\"type\":\"dance\",\"player\":\"" + MMD + "\",\"action\":\"stop\"}" },
+            new object[] { "F10", "MMD: 끝 근처로 이동 (8.5초)", "{\"type\":\"dance\",\"player\":\"" + MMD + "\",\"action\":\"seek\",\"time\":8.5}" },
+            new object[] { "F11", "트리거: Branch yes", "{\"type\":\"trigger\",\"name\":\"eb_branch\",\"data\":\"yes\"}" },
+            new object[] { "F12", "트리거: Echo", "{\"type\":\"trigger\",\"name\":\"eb_echo\",\"data\":{\"from\":\"hotkey\"}}" },
+            new object[] { "F11", "트리거: Toast", "{\"type\":\"trigger\",\"name\":\"eb_toast\",\"data\":\"단축키 Ctrl+Alt+F11 토스트\"}", true },
+            new object[] { "F12", "트리거: Delay 1s", "{\"type\":\"trigger\",\"name\":\"eb_delay\"}", true },
+        };
+        string firstExpression = null;
+        try { foreach (var e in ch.ExpressionNames) { firstExpression = e; break; } } catch (Exception) { }
+        foreach (var k in keyList)
+        {
+            var keyName = (string)k[0];
+            var label = (string)k[1];
+            var json = (string)k[2];
+            var useAlt = k.Length > 3 && k[3] is bool && (bool)k[3];  // Ctrl+Alt 조합 (없으면 Ctrl+Shift)
+            var shortcut = (useAlt ? "Ctrl+Alt+" : "Ctrl+Shift+") + keyName;
+            var g = NewGraph("Key " + shortcut + " · " + label, KeyGroup);
+            var key = Add<OnKeystrokePressedNode>(g, 0, 0, "Keystroke", keyName, "RequireCtrl", true, "RequireShift", !useAlt, "RequireAlt", useAlt);
+            var okToast = Add<ShowToastNode>(g, 800, 0, "Header", "Event Bridge 단축키", "Caption", shortcut + " · " + label, "Severity", "Info");
+            if (json == null)
+            {
+                if (firstExpression == null) { problems.Add(g.Name + ": 캐릭터에 표정이 없음"); continue; }
+                var ex = Add<ToggleCharacterExpressionNode>(g, 400, 0, "Character", ch, "Expression", firstExpression, "Action", "Toggle");
+                SetInput(okToast, "Caption", shortcut + " · 표정 토글: " + firstExpression);
+                Flow(g, key, "Exit", ex, problems);
+                Flow(g, ex, "Exit", okToast, problems);
+            }
+            else
+            {
+                var run = Add<RunEventBridgeCommandNode>(g, 400, 0, "Command", json);
+                var errToast = Add<ShowToastNode>(g, 800, 300, "Header", "Event Bridge 단축키 실패: " + shortcut, "Severity", "Error");
+                Flow(g, key, "Exit", run, problems);
+                Flow(g, run, "Exit", okToast, problems);
+                Flow(g, run, "OnError", errToast, problems);
+                Data(g, run, "Error", errToast, "Caption", problems);
+            }
+            made.Add(g.Name);
+        }
+
         // MMD Player + 테스트 춤
         var dancePath = Path.Combine(Application.streamingAssetsPath, "MMD", DanceFile);
         Directory.CreateDirectory(Path.GetDirectoryName(dancePath));
@@ -257,10 +346,10 @@ public class EventBridgeTestKitAsset : Asset
     }
 
     // ---------------- 그래프 헬퍼 ----------------
-    private Graph NewGraph(string name)
+    private Graph NewGraph(string name, string group = Group)
     {
         var g = new Graph { Name = Prefix + name, Enabled = true };
-        Context.OpenedScene.AddGraphToGroup(g, Group);
+        Context.OpenedScene.AddGraphToGroup(g, group);
         return g;
     }
 
