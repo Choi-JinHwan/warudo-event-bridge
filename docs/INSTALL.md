@@ -111,15 +111,38 @@ powershell -ExecutionPolicy Bypass -File .\examples\powershell\listen.ps1
 
 위 그림처럼 `데이터` 출력을 Send WebSocket Event 의 데이터에 연결하면, 보낸 값이 그대로 되돌아오는 에코 블루프린트가 됩니다.
 
-## 6. 테스트용 블루프린트 (선택)
+## 6. 테스트 키트 (선택)
 
-`tests/` 의 라이브 테스트 중 블루프린트 관련 테스트는 아래 블루프린트가 있어야 실행됩니다 (없으면 skip).
+여러 경우를 한 번에 테스트할 수 있도록, 테스트용 블루프린트와 에셋을 버튼 하나로 만들고 지우는 **Event Bridge Test Kit**가 있습니다.
 
-1. 블루프린트 탭 → **+** 로 새 블루프린트
-2. **On WebSocket Action** (Action: `ewb_test`) → **Send WebSocket Event** (이벤트 이름: `ewb_test`, 데이터: `{"hello":"warudo","n":1}`)
-3. **On Event Bridge Message** (메시지 이름: `ewb_trigger`) → **Send WebSocket Event** (이벤트 이름: `ewb_trigger`), `데이터` 출력 → 데이터 입력 연결
+1. [`src/EventBridgeTestKit.cs`](../src/EventBridgeTestKit.cs)도 Playground 폴더에 복사합니다.
+2. **+ → Integrations → Event Bridge Test Kit**를 추가합니다.
+3. **테스트 세트 만들기**를 누릅니다. 이름이 `[EB Test]`로 시작하는 것들이 `Event Bridge Test` 그룹에 생깁니다.
+4. 다 쓰면 **테스트 세트 지우기**를 누릅니다. 만든 블루프린트, MMD Player, 테스트 춤 파일을 모두 지웁니다.
 
-([4번 그림](images/04-blueprint-example.jpg)과 [5번 그림](images/05-trigger-node.jpg) 구성 그대로입니다.)
+| 블루프린트 | 보내는 것 | 돌아오는 것 | 확인하는 것 |
+|---|---|---|---|
+| Legacy | 19190 `{"action":"ewb_test"}` / `trigger ewb_trigger` | `custom ewb_test` / 같은 data | 자동 테스트(`test_live`, `test_commands`)용 |
+| Echo | `trigger eb_echo` + data | `custom eb_echo` (같은 data) | 객체·문자열·배열·빈 값 왕복 |
+| WS Action | 19190 `{"action":"eb_ws","data":"..."}` | `custom eb_ws` | Warudo 기본 WebSocket 연동 |
+| Wave | `trigger eb_wave` | 손 흔들기 → 끝나면 `custom eb_wave_done` | 원샷 애니메이션, 비동기 흐름 |
+| Idle | `trigger eb_idle` + 애니메이션 URI | 대기 애니메이션 변경 → `custom eb_idle_done` | 데이터 연결로 노드 설정 |
+| Branch | `trigger eb_branch` + `"yes"`/그 외 | `custom eb_branch_true` / `eb_branch_false` | If 분기, `blueprint_flow` 의 분기 표시 |
+| Delay | `trigger eb_delay` | 1초 뒤 `custom eb_delay_done` | 지연 실행 |
+| Expression | `trigger eb_expr` + 표정 이름 | 표정 토글 → `custom eb_expr_done` | 표정 |
+| Toast | `trigger eb_toast` + 문구 | Warudo 화면 알림 → `custom eb_toast_done` | 화면 알림 |
+| Hotkey | **Ctrl+Shift+F9** (Warudo 창에서) | `custom eb_hotkey` | 키 입력 트리거 |
+| Fanout | `trigger eb_multi` | `custom eb_multi_a` + `eb_multi_b` (`fired: 2`) | 같은 이름을 받는 노드 여러 개 |
+| Disabled | `trigger eb_disabled` | 없음 (`fired: 0`) | 꺼진 블루프린트는 실행 안 됨 |
+| (에셋) `[EB Test] MMD Player` | `dance` 명령 | `dance_*` 이벤트 | 10초짜리 테스트 춤 `EBTestDance.vmd` |
+
+직접 눌러 보려면:
+
+```powershell
+python examples/python/send_command.py '{"type":"trigger","name":"eb_wave"}'
+python examples/python/send_command.py '{"type":"trigger","name":"eb_branch","data":"yes"}'
+python examples/python/send_command.py '{"type":"dance","player":"[EB Test] MMD Player","action":"play"}' --wait 12
+```
 
 ## 7. 테스트 실행
 
@@ -130,6 +153,7 @@ pytest -v
 
 - `tests/test_samples.py`: Warudo 없이 실행. `docs/samples/` 예시가 형식을 지키는지 검사
 - `tests/test_live.py`, `tests/test_commands.py`: Warudo + 에셋이 켜져 있어야 실행 (꺼져 있으면 skip)
+- `tests/test_scenarios.py`: 테스트 키트의 블루프린트를 하나씩 실행 (테스트 세트가 없으면 skip)
   - 씬을 바꾸는 테스트(대기 애니메이션 등)는 끝나면 원래대로 되돌립니다
   - 원샷 애니메이션 테스트는 캐릭터가 손 흔드는 동작을 한 번 합니다
 

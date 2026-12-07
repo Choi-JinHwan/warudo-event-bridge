@@ -554,14 +554,14 @@ public class WarudoEventBridgeAsset : Asset
             if (!prev.Playing && now.Playing)
             {
                 // 같은 춤을 멈춘 지점 근처에서 이어서 재생하면 resumed, 처음부터 다시 틀면 started
-                bool resumed = prev.Motion == now.Motion && prev.Time > 0.05f && Math.Abs(now.Time - prev.Time) < 0.5f;
+                bool resumed = prev.Motion == now.Motion && prev.Time > 0.001f && Math.Abs(now.Time - prev.Time) < 0.5f;
                 Emit(resumed ? "dance_resumed" : "dance_started", pj);
             }
             else if (prev.Playing && !now.Playing)
             {
                 string type;
                 if (prev.Duration > 0 && prev.Time >= prev.Duration - 0.25f) type = "dance_finished";
-                else if (now.Time <= 0.05f) type = "dance_stopped";
+                else if (now.Time < 0.001f) type = "dance_stopped";  // 정지는 시간이 정확히 0으로 돌아감. 시작 직후 일시정지(0.0x초)와 구분
                 else type = "dance_paused";
                 Emit(type, pj);
             }
@@ -573,7 +573,7 @@ public class WarudoEventBridgeAsset : Asset
                 else if (dt > 2f)
                     Emit("dance_seeked", pj);
             }
-            else if (prev.Time > 0.05f && now.Time <= 0.05f && prev.Motion == now.Motion)
+            else if (prev.Time > 0.001f && now.Time < 0.001f && prev.Motion == now.Motion)
             {
                 Emit("dance_stopped", pj); // 일시정지 상태에서 정지
             }
