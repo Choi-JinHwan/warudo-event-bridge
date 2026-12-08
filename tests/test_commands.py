@@ -4,7 +4,7 @@
     pytest tests/test_commands.py -v
 
 - 씬을 바꾸는 테스트는 끝나면 원래 값으로 되돌린다.
-- trigger 테스트는 테스트 키트(docs/INSTALL.md 6번, "테스트 세트 만들기")의 Legacy 블루프린트(ewb_trigger)가 있어야 한다. 없으면 skip.
+- trigger 테스트는 테스트 키트(docs/DEVELOPMENT.md 3번, "테스트 세트 만들기")의 Legacy 블루프린트(ewb_trigger)가 있어야 한다. 없으면 skip.
 - dance 테스트는 씬에 MMD Player 에셋이 있어야 한다. 없으면 '못 찾음' 오류만 확인한다.
 """
 import time

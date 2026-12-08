@@ -3,7 +3,7 @@
 
     pytest tests/test_live.py -v
 
-블루프린트 테스트(test_blueprint_*)는 테스트 키트(docs/INSTALL.md 6번, "테스트 세트 만들기")의 Legacy 블루프린트를 만들어 두어야 한다.
+블루프린트 테스트(test_blueprint_*)는 테스트 키트(docs/DEVELOPMENT.md 3번, "테스트 세트 만들기")의 Legacy 블루프린트를 만들어 두어야 한다.
 없으면 skip 된다.
 """
 import json
